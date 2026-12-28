@@ -39,12 +39,12 @@ namespace BigBattle
         void Fill(Rect rect,Color color){GUI.color=color;GUI.DrawTexture(rect,Texture2D.whiteTexture);GUI.color=Color.white;}
         void OnGUI()
         {
-            if(world==null || world.Player==null || panel==null || world.CameraRig.MapOverview)return;
+            if(world==null || world.Player==null || panel==null || world.CameraRig.MapOverview || world.IsRift || world.RiftLobbyData!=null)return;
             scale=Mathf.Min(Screen.width/Width,Screen.height/Height);offsetX=(Screen.width-Width*scale)*.5f;offsetY=(Screen.height-Height*scale)*.5f;
             GUI.matrix=Matrix4x4.TRS(new Vector3(offsetX,offsetY,0),Quaternion.identity,new Vector3(scale,scale,1));
             Header();WorldLabels();Bottom();
             if(world.IsLane){LaneOverlay();AugmentStrip();}
-            else if(!world.Paused && !world.Selecting && !world.PreviewOnly){Box(new Rect(30,693,300,45),Paper);Text(new Rect(44,693,280,45),world.Input.DeviceLabel=="Xbox"?"十字键 ↑  海克斯大乱斗":"N  海克斯大乱斗 · 随机角色与强化",16,Art.Ink,TextAnchor.MiddleCenter,true);}
+            else if(!world.Paused && !world.Selecting && !world.PreviewOnly){Box(new Rect(30,693,300,45),Paper);Text(new Rect(40,693,280,45),world.Input.DeviceLabel=="Xbox"?"十字↑ 海克斯大乱斗 · 十字↓ 冰渊劫境":"N 海克斯大乱斗  ·  B 冰渊劫境 同屏",15,Art.Ink,TextAnchor.MiddleCenter,true);}
             var mage=world.Player as YueyuePlayer;
             if(mage!=null && mage.Charging)
             {
@@ -152,7 +152,7 @@ namespace BigBattle
             Box(new Rect(555,122,490,650),Paper);
             Text(new Rect(585,142,430,48),"休息一下",32,Art.Ink,TextAnchor.MiddleCenter,true);
             Text(new Rect(585,195,430,27),"W/S 或方向键选择 · Enter 确认",15,Muted,TextAnchor.MiddleCenter);
-            string[] options={"继续游戏","重新开始所选模式","返回自由练习","音效："+(world.Sound.Muted?"关":"开"),"选择角色","陪练："+(world.OpponentHero==HeroKind.Banana?"香蕉刺客":world.OpponentHero==HeroKind.Ali?"阿狸":"越越大王"),"模式："+(world.PreferredMode==MatchMode.FlowerLane?"海克斯大乱斗":"三波挑战"),"退出游戏"};
+            string[] options={"继续游戏","重新开始所选模式","返回自由练习","音效："+(world.Sound.Muted?"关":"开"),"选择角色","陪练："+(world.OpponentHero==HeroKind.Banana?"香蕉刺客":world.OpponentHero==HeroKind.Ali?"阿狸":"越越大王"),"模式："+(world.PreferredMode==MatchMode.Rift?"冰渊劫境":world.PreferredMode==MatchMode.FlowerLane?"海克斯大乱斗":"三波挑战"),"退出游戏"};
             for(int i=0;i<options.Length;i++)
             {
                 Rect rect=new Rect(592,239+i*55,416,47);

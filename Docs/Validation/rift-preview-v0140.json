@@ -1,0 +1,22 @@
+{
+  "capturedFrames": 175,
+  "frames": 88,
+  "sourceFirstSeconds": 0.018198013305664062,
+  "sourceLastSeconds": 17.957683563232422,
+  "encodedSeconds": 18.15,
+  "gifBytes": 6442263,
+  "gifSHA256": "3c0b4489af68b78bed9c700e636b877bc4539a3fd3a0b423347e68fb53201ec6",
+  "source": "Actual 1600x900 native player, every second frame plus final frame, 800x450 GIF; measured unscaled timestamps; no interpolated frames",
+  "scenario": "Three local co-op seats (Banana / Yueyue / Ali) driven by RiftFighterBot plans through the real CombatInput, real split cameras and normal clock. Diagnostic tunables shorten only the first storm grace and Round-1 wave cadence.",
+  "result": {
+    "result": "Battle",
+    "format": "协力渡劫",
+    "round": 2,
+    "frames": 175,
+    "kills": 21,
+    "spawned": 6,
+    "seconds": 18.00617027282715,
+    "errors": []
+  },
+  "limits": "Capture count is not game FPS. AI-driven seats and automatic opening draft are a showcase, not manual co-op victory or physical controller acceptance."
+}

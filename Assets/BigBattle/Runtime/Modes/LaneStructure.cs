@@ -49,7 +49,9 @@ namespace BigBattle
         }
         void Update()
         {
-            if(world.Paused)return;if(!world.IsLane || world.Lane.Finished || target==null || source==null || !target.Alive || !target.gameObject.activeInHierarchy || Time.time-born>2){Destroy(gameObject);return;}
+            if(world.Paused)return;
+            bool active=world.IsLane?world.Lane!=null && !world.Lane.Finished:world.IsRift?world.Rift!=null && !world.Rift.Finished && world.Rift.Phase==RiftPhase.Combat:false;
+            if(!active || target==null || source==null || !target.Alive || !target.gameObject.activeInHierarchy || Time.time-born>2){Destroy(gameObject);return;}
             Vector3 goal=target.transform.position+Vector3.up*.85f;transform.position=Vector3.MoveTowards(transform.position,goal,18*Time.deltaTime);
             if(Vector3.Distance(transform.position,goal)<.12f){target.Damage(damage,source,Vector3.zero,0);world.Fx.Burst(goal,source.Team==0?new Color(.2f,.7f,1):Art.Coral,4);Destroy(gameObject);}
         }

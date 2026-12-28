@@ -52,7 +52,8 @@ namespace BigBattle
             bool aliPreview=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"--ali-preview")>=0;
             bool laneSim=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"--lane-sim")>=0;
             bool lanePreview=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"--lane-preview")>=0;
-            SmokeTesting=smoke || preview || yuePreview || doomPreview || witchPreview || aliPreview || laneSim || lanePreview;
+            bool riftPreview=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"--rift-preview")>=0;
+            SmokeTesting=smoke || preview || yuePreview || doomPreview || witchPreview || aliPreview || laneSim || lanePreview || riftPreview;
             var garden=new GameObject("Original garden arena").AddComponent<GardenArena>();garden.transform.SetParent(transform);garden.Build();
             gardenMap=garden.gameObject;
             Transients=new GameObject("Session objects").transform;Transients.SetParent(transform);
@@ -63,10 +64,12 @@ namespace BigBattle
             Player=new GameObject("Banana assassin • Player 1").AddComponent<BananaPlayer>();Player.transform.SetParent(transform);Player.Setup(this);
             CameraRig=new GameObject("Player 1 camera").AddComponent<ArenaCamera>();CameraRig.transform.SetParent(transform);CameraRig.Setup(this);
             gameObject.AddComponent<GameHud>().Setup(this);
+            gameObject.AddComponent<RiftHud>().Setup(this);
             EnterPractice();
             Selecting=!SmokeTesting;
             if(smoke)gameObject.AddComponent<SmokeTest>().Setup(this);
             else if(laneSim || lanePreview)gameObject.AddComponent<LaneCapture>().Setup(this,laneSim);
+            else if(riftPreview)gameObject.AddComponent<RiftCapture>().Setup(this);
             else if(witchPreview)gameObject.AddComponent<WitchPreview>().Setup(this);
             else if(aliPreview)gameObject.AddComponent<AliPreview>().Setup(this);
             else if(doomPreview)gameObject.AddComponent<DoomPreview>().Setup(this);
@@ -77,6 +80,8 @@ namespace BigBattle
         void Update()
         {
             ApplyClock();
+            if(RiftLobbyData!=null){RiftLobbyData.Tick();return;}
+            if(IsRift){UpdateRift();return;}
             var input=Input.Read();
             if(MayhemLobby || ChoosingAugment)
             {
@@ -101,6 +106,7 @@ namespace BigBattle
             {
                 if(input.Confirm || input.Session)StartBattle();return;
             }
+            if(input.Party){OpenRiftLobby();return;}
             if(input.Session){if(State==SessionState.Practice)StartBattle();else EnterPractice();return;}
             if(input.Sparring){if(IsLane)Lane.TryGate(Player);else EnterSparring();return;}
             if(input.Interact && IsLane)Lane.TryGate(Player);
@@ -132,7 +138,7 @@ namespace BigBattle
         {
             Paused=paused;ApplyClock();MenuSelection=0;
             foreach(var effect in GetComponentsInChildren<SoulVfx>(true))effect.SetPaused(paused);
-            if(paused)Input.StopRumble();
+            if(paused){Input.StopRumble();if(Rift!=null)foreach(var p in Rift.Players)if(p.Input!=null)p.Input.StopRumble();}
         }
         void ApplyClock(){Time.timeScale=Paused?0:HitPausing?.08f:1;}
         public void HitPause(bool heavy)
@@ -151,7 +157,7 @@ namespace BigBattle
                 case 3:Sound.Muted=!Sound.Muted;break;
                 case 4:OpenSelection();break;
                 case 5:OpponentHero=OpponentHero==HeroKind.Banana?HeroKind.Yueyue:OpponentHero==HeroKind.Yueyue?HeroKind.Ali:HeroKind.Banana;break;
-                case 6:PreferredMode=PreferredMode==MatchMode.FlowerLane?MatchMode.Garden:MatchMode.FlowerLane;break;
+                case 6:PreferredMode=PreferredMode==MatchMode.Garden?MatchMode.FlowerLane:PreferredMode==MatchMode.FlowerLane?MatchMode.Rift:MatchMode.Garden;break;
                 case 7:
                     Input.StopRumble();
                     #if UNITY_EDITOR
@@ -164,7 +170,7 @@ namespace BigBattle
         }
         void ClearSession()
         {
-            ClearLane();
+            ClearRift();ClearLane();
             if(bubbles!=null){bubbles.Clear();bubbles=null;}
             Melee.Clear();Duelist=null;PracticeFoe=null;
             hitPauseUntil=nextHitPause=0;
@@ -187,7 +193,7 @@ namespace BigBattle
             Fx.Notice("欢迎来到香蕉花园 · 靠近木桩试试身手");
             if(PreviewOnly)Fx.Notice("女巫 · 模型与基础动作预览 · 技能等待设计");
         }
-        public void StartBattle(){if(PreviewOnly){Fx.Notice("女巫技能尚未设计 · 当前仅开放角色预览");return;}if(PreferredMode==MatchMode.FlowerLane){StartLaneBattle();return;}ClearSession();State=SessionState.Battle;SpawnWave(1);}
+        public void StartBattle(){if(PreviewOnly){Fx.Notice("女巫技能尚未设计 · 当前仅开放角色预览");return;}if(PreferredMode==MatchMode.Rift){OpenRiftLobby();return;}if(PreferredMode==MatchMode.FlowerLane){StartLaneBattle();return;}ClearSession();State=SessionState.Battle;SpawnWave(1);}
         public void EnterSparring()
         {
             if(PreviewOnly){Fx.Notice("女巫技能尚未设计 · 可在菜单切换其他英雄战斗");return;}
@@ -261,6 +267,7 @@ namespace BigBattle
         public void RecordDefeat(Combatant victim,Combatant killer)
         {
             if(victim.IsStructure)return;
+            if(IsRift && Rift!=null)Rift.RecordDefeat(victim,killer);
             var mage=killer as YueyuePlayer;var ally=killer as SpiritAlly;if(ally!=null)mage=ally.Owner;
             if(mage!=null)mage.EarnDefeat(victim);
         }
@@ -280,9 +287,10 @@ namespace BigBattle
             }
             return hits;
         }
-        public PeelTrap SpawnPeel(Vector3 origin,Vector3 direction)
+        public PeelTrap SpawnPeel(Vector3 origin,Vector3 direction)=>SpawnPeel(Player,origin,direction);
+        public PeelTrap SpawnPeel(Combatant owner,Vector3 origin,Vector3 direction)
         {
-            var peel=new GameObject("Banana peel trap").AddComponent<PeelTrap>();peel.transform.SetParent(Transients);peel.Setup(this,Player,origin,direction);return peel;
+            var peel=new GameObject("Banana peel trap").AddComponent<PeelTrap>();peel.transform.SetParent(Transients);peel.Setup(this,owner,origin,direction);return peel;
         }
         public int HitCapsule(Combatant source,Vector3 from,Vector3 to,float radius,float damage,float push)
         {

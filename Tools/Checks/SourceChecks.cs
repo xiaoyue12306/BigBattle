@@ -40,6 +40,15 @@ public static class SourceChecks
         {
             XInput.State state;Console.WriteLine("INFO XInput slot "+slot+" connected="+XInput.TryRead(slot,out state));
         }
+        Vector3 clamped=RiftRules.ClampArena(new Vector3(60,4,60));
+        Check(clamped.y==0 && clamped.magnitude<=RiftRules.ArenaRadius+.001f,"Rift arena clamps to its circular floor");
+        Check(Math.Abs(RiftRules.StormRadius(0,10,20,20,5)-20)<.001f && Math.Abs(RiftRules.StormRadius(30,10,20,20,5)-5)<.001f && RiftRules.StormRadius(20,10,20,20,5)<20 && RiftRules.StormRadius(20,10,20,20,5)>5,"Rift storm radius interpolates between grace and endpoint");
+        var coopPool=RiftRules.CardPool(0,true,new System.Collections.Generic.List<int>{0,18});
+        Check(!coopPool.Contains(0) && !coopPool.Contains(18) && coopPool.Contains(39) && !coopPool.Contains(42) && coopPool.Contains(9),"Rift co-op pool respects hero, already-chosen and mode filters");
+        var versusPool=RiftRules.CardPool(3,false,null);
+        Check(!versusPool.Contains(9) && !versusPool.Contains(39) && versusPool.Contains(41) && !versusPool.Contains(6),"Rift versus pool excludes team echo, structure cards and other heroes");
+        Check(MayhemAugments.MayhemCardCount==30 && MayhemAugments.RiftCardCount==13 && MayhemAugments.Cards.Length==43 && RiftRules.HeroMatches(30,8) && !RiftRules.HeroMatches(39,3) && RiftRules.HeroMatches(18,0),"Rift adds thirteen cards without changing Mayhem's thirty");
+        Check(LocalInput.PartyDeviceName(new InputBinding{Kind=InputKind.Keyboard,KeyboardLayout=1}).Contains("小键盘") && LocalInput.PartyDeviceName(new InputBinding{Kind=InputKind.Xbox,DeviceIndex=2})=="Xbox 3","Party device labels distinguish both keyboard layouts and four Xbox slots");
         Console.WriteLine("SOURCE_LOGIC_PASS "+passed+" checks; hardware gameplay and rendering not tested");
         return 0;
     }

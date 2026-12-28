@@ -5,9 +5,9 @@ namespace BigBattle
     public static class GhostArt
     {
         public static readonly Color Teal=new Color(.03f,.95f,.65f,.85f),Blue=new Color(.06f,.55f,1,.85f),Dark=new Color(.025f,.035f,.045f),Red=new Color(1,.16f,.24f,.88f);
-        public static void Pointer(Transform parent,Color tint)
+        public static GameObject Pointer(Transform parent,Color tint)
         {
-            var go=Art.Shape("Facing rune",PrimitiveType.Cube,parent,new Vector3(0,.025f,.94f),new Vector3(.10f,.035f,.38f),tint);go.transform.localRotation=Quaternion.Euler(0,45,0);
+            var go=Art.Shape("Facing rune",PrimitiveType.Cube,parent,new Vector3(0,.025f,.94f),new Vector3(.10f,.035f,.38f),tint);go.transform.localRotation=Quaternion.Euler(0,45,0);return go;
         }
         public static LineRenderer Line(Transform parent,string name,Color color,float width,int count)
         {

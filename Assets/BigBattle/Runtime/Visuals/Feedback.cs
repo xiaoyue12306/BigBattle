@@ -28,6 +28,7 @@ namespace BigBattle
             ring.AddComponent<TransientVisual>().Setup(life,1.15f);
         }
         public int FinisherCount {get;private set;}
+        public int ParryCount {get;private set;}
         public int ThrustCount {get;private set;}
         public int WhirlwindCount {get;private set;}
         public int PeelBloomCount {get;private set;}
@@ -137,6 +138,16 @@ namespace BigBattle
             Moon(position,Quaternion.Euler(48,0,0),.65f,360,.10f,Gold,.25f,2.3f);
             Circle(new Vector3(position.x,.03f,position.z),1.1f,Jade,.30f);
         }
+        public void Parry(Vector3 position,Color tint)
+        {
+            ParryCount++;
+            Numbers.Add(new FloatingNumber{Position=position+Vector3.up*.42f,Text="振刀！",Born=Time.time,Color=new Color(.72f,.95f,1f)});
+            if(Numbers.Count>32)Numbers.RemoveAt(0);
+            Color ice=new Color(.62f,.9f,1f);
+            Star(position,ice,1.08f);Burst(position,tint,14);Burst(position,ice,8);
+            Moon(position,Quaternion.Euler(48,0,0),.72f,360,.11f,ice,.28f,2.3f);
+            Circle(new Vector3(position.x,.03f,position.z),1.25f,tint,.34f);
+        }
         public void Hit(Vector3 position,float damage,bool friendly)
         {
             ImpactCount++;
@@ -208,12 +219,38 @@ namespace BigBattle
     public sealed class ArenaCamera : MonoBehaviour
     {
         public Camera Camera {get;private set;}
-        GameRoot world;Vector3 focus,kick;float shake,punch,doomAt=-100;
+        public BananaPlayer Follow {get;private set;}
+        GameRoot world;Vector3 focus,kick;float shake,punch,doomAt=-100;bool riftView;
+        void EnsureCamera()
+        {
+            if(Camera==null){Camera=GetComponent<Camera>();if(Camera==null)Camera=gameObject.AddComponent<Camera>();}
+            Camera.orthographic=true;Camera.orthographicSize=9.8f;Camera.backgroundColor=new Color(.63f,.84f,.89f);
+            Camera.clearFlags=CameraClearFlags.SolidColor;Camera.nearClipPlane=.1f;Camera.farClipPlane=100;Camera.allowHDR=true;Camera.allowMSAA=true;
+        }
+        void EnsureBloom(){if(GetComponent<SoulBloom>()==null)gameObject.AddComponent<SoulBloom>();}
+        void EnsureListener(bool wanted)
+        {
+            var listener=GetComponent<AudioListener>();
+            if(wanted && listener==null)listener=gameObject.AddComponent<AudioListener>();
+            if(listener!=null)listener.enabled=wanted;
+        }
         public void Setup(GameRoot game)
         {
-            world=game;Camera=gameObject.AddComponent<Camera>();Camera.orthographic=true;Camera.orthographicSize=9.8f;
-            Camera.backgroundColor=new Color(.63f,.84f,.89f);Camera.clearFlags=CameraClearFlags.SolidColor;Camera.nearClipPlane=.1f;Camera.farClipPlane=100;
-            Camera.allowHDR=true;Camera.allowMSAA=true;gameObject.AddComponent<SoulBloom>();gameObject.AddComponent<AudioListener>();
+            world=game;EnsureCamera();EnsureBloom();EnsureListener(true);
+            Follow=game.Player;riftView=false;Camera.rect=new Rect(0,0,1,1);Camera.depth=0;
+            Snap();
+        }
+        public void SetupRift(GameRoot game,BananaPlayer follow,Rect viewport,bool primary)
+        {
+            world=game;EnsureCamera();EnsureBloom();EnsureListener(primary);
+            Follow=follow;riftView=true;Camera.rect=viewport;Camera.depth=primary?0:1;
+            MapOverview=false;CaptureCloseup=CapturePortrait=CaptureDoom=false;
+            Snap();
+        }
+        public void RestoreSingle(GameRoot game)
+        {
+            world=game;EnsureCamera();EnsureListener(true);Follow=game!=null?game.Player:null;riftView=false;
+            Camera.rect=new Rect(0,0,1,1);Camera.depth=0;MapOverview=false;CaptureCloseup=CapturePortrait=CaptureDoom=false;
             Snap();
         }
         public bool MapOverview;
@@ -223,13 +260,25 @@ namespace BigBattle
         public bool CaptureDoom;
         Vector3 Target()
         {
+            if(riftView && Follow!=null)
+            {
+                Vector3 point=Follow.transform.position+Follow.Facing*(Follow.Hooking?.4f:1.05f);point.y=0;
+                Vector2 flat=new Vector2(point.x,point.z);if(flat.magnitude>16.5f){flat=flat.normalized*16.5f;point.x=flat.x;point.z=flat.y;}
+                return point;
+            }
+            if(world==null || world.Player==null)return Vector3.zero;
             if(CapturePortrait)return world.Player.transform.position+Vector3.up*1.15f;
             if(CaptureDoom)return world.Player.transform.position+world.Player.Facing*5;
             if(CaptureCloseup)return world.Player.transform.position;
-            if(world!=null && world.IsLane){Vector3 lane=FlowerLaneMap.ToLane(world.Player.transform.position);return FlowerLaneMap.ToWorld(new Vector3(lane.x*.45f,0,Mathf.Clamp(lane.z+3,-39,39)));}
+            if(world.IsLane){Vector3 lane=FlowerLaneMap.ToLane(world.Player.transform.position);return FlowerLaneMap.ToWorld(new Vector3(lane.x*.45f,0,Mathf.Clamp(lane.z+3,-39,39)));}
             return world.Player.transform.position*.24f;
         }
-        public void Snap(){focus=MapOverview?Vector3.zero:world!=null && (world.IsLane || CaptureCloseup || CaptureDoom)?Target():Vector3.zero;kick=Vector3.zero;shake=punch=0;doomAt=-100;Place();}
+        public void Snap()
+        {
+            bool raw=riftView || world!=null && (world.IsLane || CaptureCloseup || CaptureDoom);
+            focus=MapOverview && !riftView?Vector3.zero:raw && (Follow!=null || world!=null && world.Player!=null)?Target():Vector3.zero;
+            kick=Vector3.zero;shake=punch=0;doomAt=-100;Place();
+        }
         public void DoomImpact(){doomAt=Time.time;Shake(1.05f);}
         public void Shake(float amount){shake=Mathf.Max(shake,amount);}
         public void Impact(Vector3 direction,float strength)
@@ -238,20 +287,27 @@ namespace BigBattle
         }
         void LateUpdate()
         {
-            if(world.Player==null)return;
-            Vector3 target=MapOverview?Vector3.zero:Target();
+            if(world==null)return;
+            if(riftView ? Follow==null : world.Player==null)return;
+            Vector3 target=MapOverview && !riftView?Vector3.zero:Target();
             focus=Vector3.Lerp(focus,target,1-Mathf.Exp(-Time.unscaledDeltaTime*3));
-            // Wider floor coverage on narrower displays, including future viewports.
+            // Wider floor coverage on narrower displays, including split-screen viewports.
             float doomAge=Time.time-doomAt,expansion=doomAge<1.4f?Mathf.Sin(Mathf.Clamp01(doomAge/1.4f)*Mathf.PI)*1.8f:0;
-            Camera.orthographicSize=(MapOverview?49:CaptureDoom?11.8f:CaptureCloseup?CaptureSize:Mathf.Max(9.8f,15.4f/Mathf.Max(.7f,Camera.aspect))-punch)+expansion;Place();
+            float baseSize=MapOverview && !riftView?49f:CaptureDoom?11.8f:CaptureCloseup?CaptureSize:riftView?Mathf.Max(7.6f,9.0f/Mathf.Max(.55f,Camera.aspect)):Mathf.Max(9.8f,15.4f/Mathf.Max(.7f,Camera.aspect));
+            Camera.orthographicSize=baseSize-punch+expansion;Place();
             shake=Mathf.MoveTowards(shake,0,Time.unscaledDeltaTime*.9f);
             kick=Vector3.Lerp(kick,Vector3.zero,1-Mathf.Exp(-Time.unscaledDeltaTime*22));punch=Mathf.MoveTowards(punch,0,Time.unscaledDeltaTime*1.6f);
         }
         void Place()
         {
             Vector3 jitter=world!=null && !world.Paused?new Vector3(Mathf.Sin(Time.unscaledTime*67),Mathf.Sin(Time.unscaledTime*47),0)*shake+kick:Vector3.zero;
-            Camera.farClipPlane=MapOverview?220:100;RenderSettings.fog=!MapOverview; Camera.backgroundColor=world.IsLane?new Color(.06f,.13f,.22f):new Color(.63f,.84f,.89f); RenderSettings.fogColor=Camera.backgroundColor; RenderSettings.ambientEquatorColor=world.IsLane?new Color(.4f,.5f,.62f):new Color(.52f,.65f,.59f);
-            transform.position=focus+(MapOverview?new Vector3(0,65,-50.55f):CapturePortrait?new Vector3(0,8,-16):new Vector3(0,18,-14))+jitter;transform.rotation=Quaternion.LookRotation(focus-transform.position);
+            bool overview=MapOverview && !riftView;
+            Camera.farClipPlane=overview?220:100;RenderSettings.fog=!overview;
+            Color background=world!=null && world.IsRift?new Color(.04f,.08f,.16f):world!=null && world.IsLane?new Color(.06f,.13f,.22f):new Color(.63f,.84f,.89f);
+            Camera.backgroundColor=background;RenderSettings.fogColor=background;
+            RenderSettings.ambientEquatorColor=world!=null && (world.IsRift || world.IsLane)?new Color(.4f,.49f,.63f):new Color(.52f,.65f,.59f);
+            Vector3 offset=overview?new Vector3(0,65,-50.55f):CapturePortrait?new Vector3(0,8,-16):new Vector3(0,18,-14);
+            transform.position=focus+offset+jitter;transform.rotation=Quaternion.LookRotation(focus-transform.position);
         }
     }
 }

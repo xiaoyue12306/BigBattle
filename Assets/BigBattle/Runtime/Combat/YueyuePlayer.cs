@@ -41,10 +41,18 @@ namespace BigBattle
         {
             Initialize(world,team,health,3,dummy);Speed=4.8f;
             rig=Visual.GetComponent<YueyueVisual>();
-            Art.Ring("Yueyue spectral ring",transform,.68f,.055f,team==0?GhostArt.Teal:Art.Coral);
-            GhostArt.Pointer(transform,team==0?GhostArt.Teal:Art.Coral);
+            teamRing=Art.Ring("Yueyue spectral ring",transform,.68f,.055f,team==0?GhostArt.Teal:Art.Coral).transform;
+            teamPointer=GhostArt.Pointer(transform,team==0?GhostArt.Teal:Art.Coral).GetComponent<Renderer>();
+            parryRing=Art.Ring("振刀架势环",transform,1.04f,.085f,new Color(.56f,.92f,1f),.045f,48).transform;parryRing.gameObject.SetActive(false);
             Facing=Vector3.back;transform.rotation=Quaternion.LookRotation(Facing);
         }
+        public override void SetTeamTint(Color color)
+        {
+            string hex=ColorUtility.ToHtmlStringRGB(color);
+            if(teamRing!=null)teamRing.GetComponent<Renderer>().sharedMaterial=Art.Mat("ring"+hex,color,true);
+            if(teamPointer!=null)teamPointer.sharedMaterial=Art.Mat("c"+hex,color);
+        }
+        public override void ReduceCooldowns(float seconds){base.ReduceCooldowns(seconds);for(int i=0;i<5;i++)ready[i]-=seconds;}
         public void EarnDefeat(Combatant victim)
         {
             if(victim==null || victim.IsDummy || victim.Team==Team || victim is SpiritAlly)return;
@@ -69,7 +77,8 @@ namespace BigBattle
             }
             else
             {
-                if(!Controlled && move.sqrMagnitude>.01f){Facing=move.normalized;transform.position=World.Clamp(transform.position+move*Speed*MovementScale*Time.deltaTime);}
+                if(TickRiftMovement(input,move)){if(rig!=null)rig.Present(false,0,Phasing);return;}
+                if(!Controlled && move.sqrMagnitude>.01f){Facing=move.normalized;transform.position=World.Clamp(transform.position+move*Speed*MovementScale*Time.deltaTime*(Parrying?.72f:1f));}
                 if(!Phasing && !Controlled)
                 {
                     if(input.Dodge)Cast(3,move);
@@ -84,13 +93,16 @@ namespace BigBattle
             transform.rotation=Quaternion.Slerp(transform.rotation,Quaternion.LookRotation(Facing),1-Mathf.Exp(-Time.deltaTime*24));
             Visual.Animate(Controlled?0:move.magnitude,false);
             if(rig!=null)rig.Present(Charging,ChargeProgress,Phasing);
+            TickParryAura();
         }
         public override bool Cast(int skill,Vector3 movement)
         {
             if(skill<0 || skill>4 || !Alive || Remaining(skill)>.001f || Phasing || Charging || (Controlled && skill!=3))return false;
+            if(Parrying && skill!=3)return false;
             if(skill==2 && !Fallen.Valid)return false;
             if(skill==4 && (Souls<3 || requireRelease))return false;
             if(skill==4){Charging=true;chargeAt=Time.time;World.Sound.Play(SoundCue.Ultimate,.6f);if(rig!=null)rig.Present(true,0,false);return true;}
+            if(skill==3)CancelParry();
             ready[skill]=Time.time+Cooldown(skill);uses[skill]++;Reveal();
             if(rig!=null)rig.PlayCast(skill);
             if(skill==0){GhostProjectile.Spawn(World,this,GhostShot.Skull,Facing);Visual.PlayMotion(MotionId.Throw,.42f);World.Sound.Play(SoundCue.Toss,.8f);}
@@ -117,7 +129,8 @@ namespace BigBattle
             GhostProjectile.Spawn(World,this,GhostShot.Doom,Facing);Visual.PlayMotion(MotionId.Attack3,.7f);
             SoulVfx.Burst(World,SoulEffect.Release,transform.position+Vector3.up*.5f,Facing);
             if(rig!=null)rig.Release();
-            World.CameraRig.DoomImpact();World.CameraRig.Impact(Facing,2.5f);World.Input.Rumble(.95f,.48f);
+            var cam=World.CameraFor(this);if(cam!=null){cam.DoomImpact();cam.Impact(Facing,2.5f);}
+            var input=World.InputFor(this);if(input!=null)input.Rumble(.95f,.48f);
             World.Sound.Play(SoundCue.Ultimate,1.3f);World.Sound.Impact(true);World.Fx.Notice("万魂归剑 · 斩！");World.Fx.DoomFlashUntil=Time.unscaledTime+.24f;
         }
         public override void ResetCombat()

@@ -58,6 +58,7 @@ namespace BigBattle
         {
             var pool=new List<AugmentCard>();foreach(var card in MayhemAugments.Cards)
             {
+                if(card.Id>=MayhemAugments.MayhemCardCount)continue;
                 if(card.Hero>=0 && card.Hero!=hero.VisualStyle || hero.Augments.Chosen.Contains(card.Id))continue;
                 bool old=false;if(avoid!=null)foreach(var item in avoid)if(item.Id==card.Id)old=true;if(!old)pool.Add(card);
             }

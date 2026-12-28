@@ -60,7 +60,11 @@ namespace BigBattle
         void Strike(Combatant actor)
         {
             hit.Add(actor);float damage=Kind==GhostShot.Doom?500:Kind==GhostShot.Chain?12:28;
-            if(actor.Damage(damage*source.AttackScale*power*(Kind==GhostShot.Doom && source.HasAugment(25)?1.4f:1),source,Kind==GhostShot.Chain?Vector3.zero:aim*.18f,0))HitCount++;
+            if(Kind!=GhostShot.Doom && source.HasAugment(41))damage*=1.25f;
+            if(actor.Damage(damage*source.AttackScale*power*(Kind==GhostShot.Doom && source.HasAugment(25)?1.4f:1),source,Kind==GhostShot.Chain?Vector3.zero:aim*.18f,0))
+            {
+                HitCount++;if(Kind!=GhostShot.Doom && source.HasAugment(41))source.Heal(8f);
+            }
             if(Kind==GhostShot.Chain && actor.Bind(source.HasAugment(23)?2.8f:2))
             {
                 var cage=new GameObject("Void chains • two second bind").AddComponent<SoulCage>();cage.transform.SetParent(world.Transients);cage.Setup(actor);world.Sound.Play(SoundCue.Clash,.7f);

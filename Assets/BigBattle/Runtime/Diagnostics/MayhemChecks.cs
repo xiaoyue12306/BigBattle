@@ -20,7 +20,7 @@ namespace BigBattle
             Check(fresh && lane.OfferRerolls==0 && !lane.RerollOffer(),"Three unique augment offers can refresh once into different valid cards");yield return Shot("32-mayhem-augment-choice");
             Frame(new CombatInput{MenuStep=1});yield return null;Frame();int chosen=lane.Offer[1].Id;Frame(new CombatInput{Confirm=true});yield return null;Frame();
             Check(!world.Paused && !world.ChoosingAugment && world.Player.Augments.Chosen.Contains(chosen),"Keyboard-equivalent navigation and confirm apply the selected augment and resume");
-            Check(MayhemAugments.Cards.Length==30,"The mode ships thirty implemented universal and hero-specific augments");
+            Check(MayhemAugments.MayhemCardCount==30 && MayhemAugments.Cards.Length==MayhemAugments.MayhemCardCount+MayhemAugments.RiftCardCount,"The mode ships thirty implemented universal and hero-specific augments; thirteen additional Rift cards stay in the party pool");
             // Controlled baseline fixtures keep random opening powers out of precise rule assertions.
             foreach(var h in lane.Heroes)if(h.Augments!=null)h.Augments.Clear();
             var hero=world.Player;var foe=lane.Heroes.Find(h=>h.Team==1);hero.transform.position=FlowerLaneMap.ToWorld(new Vector3(0,0,-6));foe.transform.position=FlowerLaneMap.ToWorld(new Vector3(-4.5f,0,-6));foe.InvulnerableUntil=0;

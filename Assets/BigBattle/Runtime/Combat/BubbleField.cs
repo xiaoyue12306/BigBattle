@@ -36,7 +36,7 @@ namespace BigBattle
         }
         float FloorLength(Vector3 start,Vector3 direction,float range)
         {
-            float length=0;for(int i=1;i<=Mathf.RoundToInt(range*10);i++){Vector3 point=start+direction*(i*.1f);Vector3 floor=world.IsLane?FlowerLaneMap.Clamp(point):GardenArena.Clamp(point);if((floor-point).sqrMagnitude>.0004f)break;length=i*.1f;}return length;
+            float length=0;for(int i=1;i<=Mathf.RoundToInt(range*10);i++){Vector3 point=start+direction*(i*.1f);Vector3 floor=world.IsRift?world.Rift.Clamp(point):world.IsLane?FlowerLaneMap.Clamp(point):GardenArena.Clamp(point);if((floor-point).sqrMagnitude>.0004f)break;length=i*.1f;}return length;
         }
         void Detonate(Bomb bomb,bool chain)
         {
@@ -45,7 +45,9 @@ namespace BigBattle
             var wave=new Wave{Owner=bomb.Owner,Position=bomb.Position,Across=bomb.Across,Forward=bomb.Forward,Damage=bomb.Damage*(chain?bomb.ChainScale:1),Range=bomb.Range};
             wave.Limits=new[]{FloorLength(wave.Position,wave.Across,wave.Range),FloorLength(wave.Position,-wave.Across,wave.Range),FloorLength(wave.Position,wave.Forward,wave.Range),FloorLength(wave.Position,-wave.Forward,wave.Range)};
             wave.Visual=BubbleVisual.Blast(transform,wave.Position,wave.Across,wave.Forward,wave.Limits,wave.Range);waves.Add(wave);Detonations++;if(chain)ChainDetonations++;
-            world.Sound.Play(SoundCue.BubbleBurst,.85f);if(bomb.Owner==world.Player)world.CameraRig.Shake(.045f);
+            world.Sound.Play(SoundCue.BubbleBurst,.85f);
+            if(bomb.Owner!=null && bomb.Owner.HasAugment(42))bomb.Owner.Heal(6f);
+            if(bomb.Owner!=null && world.IsLocalHuman(bomb.Owner)){var cam=world.CameraFor(bomb.Owner);if(cam!=null)cam.Shake(.045f);}
         }
         // A rectangular cross, not a radial blast. Radius expands the target only.
         public static bool InCross(Wave w,Vector3 point,float radius)

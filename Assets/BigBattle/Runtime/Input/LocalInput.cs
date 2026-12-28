@@ -18,6 +18,7 @@ namespace BigBattle
     {
         public Vector2 Move;
         public bool Attack, Thrust, Peel, Dodge, Ultimate, UltimateHeld, Pause, Session, Confirm, Sparring, PracticeCharge, LaneBattle,Reroll,Interact;
+        public bool Parry, Hook, Party, Back;
         public int MenuStep;
     }
 
@@ -30,10 +31,11 @@ namespace BigBattle
         public bool Injected;
         public CombatInput InjectedFrame;
         ushort previousButtons;
+        byte previousTrigger;
         float previousMenuAxis;
         float rumbleEnd;
         bool vibrationActive;
-        readonly bool autoSwitch;
+        bool autoSwitch;
 
         public LocalInput(InputBinding binding, bool allowSinglePlayerDeviceSwitch = false)
         {
@@ -41,12 +43,35 @@ namespace BigBattle
             DeviceLabel = binding.Kind == InputKind.Xbox ? "Xbox" : "键盘";
         }
 
+        // Local party play fixes each seat to one device. Windows still merges
+        // both physical keyboards; the two layouts are deliberately distinct.
+        public void ConfigureForParty(InputBinding? fixedBinding = null)
+        {
+            autoSwitch = false; previousButtons = 0; previousMenuAxis = 0; previousTrigger = 0;
+            if (fixedBinding.HasValue) Binding = fixedBinding.Value;
+            else if (Binding.Kind == InputKind.Keyboard) Binding = new InputBinding { Kind = InputKind.Keyboard, DeviceIndex = 0, KeyboardLayout = 0 };
+            DeviceLabel = PartyDeviceName(Binding);
+        }
+
+        public void ReturnToSolo()
+        {
+            autoSwitch = true; Binding = new InputBinding { Kind = InputKind.Keyboard, DeviceIndex = 0, KeyboardLayout = 0 };
+            DeviceLabel = "键盘"; previousButtons = 0; previousMenuAxis = 0; previousTrigger = 0; StopRumble();
+        }
+
+        public static string PartyDeviceName(InputBinding binding)
+        {
+            if (binding.Kind == InputKind.Xbox) return "Xbox " + (binding.DeviceIndex + 1);
+            return binding.KeyboardLayout == 1 ? "键盘 · 方向键+小键盘" : "键盘 · WASD";
+        }
+
         public CombatInput Read()
         {
             if (Injected) return InjectedFrame;
             var frame = Binding.Kind == InputKind.Keyboard || autoSwitch ? ReadKeyboard(Binding.KeyboardLayout) : default(CombatInput);
             bool keyboardActive = frame.Move.sqrMagnitude > .01f || frame.Attack || frame.Thrust || frame.Peel || frame.Dodge || frame.Ultimate || frame.Pause || frame.Session || frame.Confirm || frame.Sparring || frame.LaneBattle;
-            keyboardActive|=frame.Reroll || frame.Interact;if (keyboardActive) DeviceLabel = "键盘";
+            keyboardActive |= frame.Reroll || frame.Interact || frame.Parry || frame.Hook || frame.Party || frame.Back;
+            if (keyboardActive) DeviceLabel = autoSwitch ? "键盘" : PartyDeviceName(Binding);
             XInput.State state;
             ControllerConnected = false;state = default(XInput.State);
             if (Binding.Kind == InputKind.Xbox || autoSwitch) ControllerConnected = XInput.TryRead(Binding.DeviceIndex, out state);
@@ -67,9 +92,11 @@ namespace BigBattle
                 int menuStep = pressed(XInput.Up) ? -1 : pressed(XInput.Down) ? 1 : 0;
                 if (Mathf.Abs(previousMenuAxis) < .5f && Mathf.Abs(move.y) > .5f) menuStep = move.y > 0 ? -1 : 1;
                 previousMenuAxis = move.y;
-                if (move.sqrMagnitude > .01f || buttons != 0)
+                bool trigger = state.Gamepad.RightTrigger > 128;
+                bool hookPressed = trigger && previousTrigger <= 128; previousTrigger = state.Gamepad.RightTrigger;
+                if (move.sqrMagnitude > .01f || buttons != 0 || trigger)
                 {
-                    DeviceLabel = "Xbox";
+                    DeviceLabel = !autoSwitch && Binding.Kind == InputKind.Xbox ? PartyDeviceName(Binding) : "Xbox";
                     if (!keyboardActive) frame.Move = move;
                 }
                 frame.Attack |= (buttons & XInput.X) != 0;
@@ -78,17 +105,21 @@ namespace BigBattle
                 frame.Dodge |= pressed(XInput.LB);
                 frame.Ultimate |= pressed(XInput.Y);
                 frame.UltimateHeld |= (buttons & XInput.Y) != 0;
+                frame.Parry |= pressed(XInput.RB);
+                frame.Hook |= hookPressed;
                 frame.PracticeCharge |= pressed(XInput.Left);
                 frame.LaneBattle |= pressed(XInput.Up);
+                frame.Party |= pressed(XInput.Down);
                 frame.Pause |= pressed(XInput.Start);
                 frame.Session |= pressed(XInput.Back);
+                frame.Back |= pressed(XInput.Back);
                 frame.Sparring |= pressed(XInput.Right);
                 frame.Interact |= pressed(XInput.Right);frame.Reroll |= pressed(XInput.Y);
                 frame.Confirm |= pressed(XInput.A);
                 if (menuStep != 0) frame.MenuStep = menuStep;
                 previousButtons = buttons;
             }
-            else { previousButtons = 0; previousMenuAxis = 0; }
+            else { previousButtons = 0; previousMenuAxis = 0; previousTrigger = 0; }
             if (vibrationActive && Time.unscaledTime >= rumbleEnd) StopRumble();
             return frame;
         }
@@ -102,8 +133,8 @@ namespace BigBattle
 
         static CombatInput ReadKeyboard(int layout)
         {
-            // Layout 1 is reserved for the future second keyboard slot. These are
-            // key ranges, not physical keyboards; Windows merges physical devices.
+            // Layout 1 serves local party players. These are key ranges, not
+            // physical keyboards; Windows merges physical devices into one stream.
             bool second = layout == 1;
             KeyCode up = second ? KeyCode.UpArrow : KeyCode.W;
             KeyCode down = second ? KeyCode.DownArrow : KeyCode.S;
@@ -119,31 +150,37 @@ namespace BigBattle
                 Dodge = Input.GetKeyDown(second ? KeyCode.Keypad0 : KeyCode.Space),
                 Ultimate = Input.GetKeyDown(second ? KeyCode.Keypad5 : KeyCode.I),
                 UltimateHeld = Input.GetKey(second ? KeyCode.Keypad5 : KeyCode.I),
-                PracticeCharge = Input.GetKeyDown(KeyCode.H),
-                LaneBattle = Input.GetKeyDown(KeyCode.N),
-                Reroll=Input.GetKeyDown(KeyCode.R),Interact=Input.GetKeyDown(KeyCode.E),
+                Parry = Input.GetKeyDown(second ? KeyCode.Keypad4 : KeyCode.Q),
+                Hook = Input.GetKeyDown(second ? KeyCode.Keypad6 : KeyCode.E),
+                PracticeCharge = Input.GetKeyDown(second ? KeyCode.Keypad7 : KeyCode.H),
+                LaneBattle = Input.GetKeyDown(second ? KeyCode.Keypad8 : KeyCode.N),
+                Party = !second && Input.GetKeyDown(KeyCode.B),
+                Back = Input.GetKeyDown(second ? KeyCode.KeypadMinus : KeyCode.Backspace),
+                Reroll=Input.GetKeyDown(second ? KeyCode.Keypad9 : KeyCode.R),Interact=Input.GetKeyDown(second ? KeyCode.Keypad6 : KeyCode.E),
                 Pause = Input.GetKeyDown(KeyCode.Escape),
-                Session = Input.GetKeyDown(KeyCode.F),
-                Sparring = Input.GetKeyDown(KeyCode.G),
-                Confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.J),
-                MenuStep = Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow) ? -1 : Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow) ? 1 : 0
+                Session = Input.GetKeyDown(second ? KeyCode.KeypadDivide : KeyCode.F),
+                Sparring = Input.GetKeyDown(second ? KeyCode.Keypad7 : KeyCode.G),
+                Confirm = second ? Input.GetKeyDown(KeyCode.KeypadEnter) : Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.J),
+                MenuStep = second
+                    ? (Input.GetKeyDown(KeyCode.UpArrow) ? -1 : Input.GetKeyDown(KeyCode.DownArrow) ? 1 : 0)
+                    : (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow) ? -1 : Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow) ? 1 : 0)
             };
         }
 
         public void Rumble(float amount, float duration)
         {
-            if (DeviceLabel != "Xbox") return;
+            if (Binding.Kind != InputKind.Xbox) return;
             XInput.Vibrate(Binding.DeviceIndex, amount);
             rumbleEnd = Time.unscaledTime + duration;
             vibrationActive = true;
         }
 
-        public void StopRumble() { XInput.Vibrate(Binding.DeviceIndex, 0); vibrationActive = false; }
+        public void StopRumble() { if (Binding.Kind == InputKind.Xbox || vibrationActive) XInput.Vibrate(Binding.DeviceIndex, 0); vibrationActive = false; }
     }
 
     public static class XInput
     {
-        public const ushort Up = 0x0001, Down = 0x0002, Left = 0x0004, Right = 0x0008, Start = 0x0010, Back = 0x0020, LB = 0x0100, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+        public const ushort Up = 0x0001, Down = 0x0002, Left = 0x0004, Right = 0x0008, Start = 0x0010, Back = 0x0020, LB = 0x0100, RB = 0x0200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
         [StructLayout(LayoutKind.Sequential)] public struct Pad { public ushort Buttons; public byte LeftTrigger, RightTrigger; public short ThumbLX, ThumbLY, ThumbRX, ThumbRY; }
         [StructLayout(LayoutKind.Sequential)] public struct State { public uint Packet; public Pad Gamepad; }
         [StructLayout(LayoutKind.Sequential)] struct Vibration { public ushort Left, Right; }

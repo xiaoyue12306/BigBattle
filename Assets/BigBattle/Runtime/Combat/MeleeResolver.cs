@@ -32,7 +32,8 @@ namespace BigBattle
         static bool Valid(Strike strike)=>!strike.Consumed && strike.Source!=null && strike.Source.Alive && strike.Source.isActiveAndEnabled && Time.time>=strike.Source.StunnedUntil;
         static bool Meets(Strike a,Strike b)
         {
-            if(a.Source.Team==b.Source.Team || Mathf.Abs(a.At-b.At)>ClashWindow)return false;
+            float window=ClashWindow*(a.Source.HasAugment(39)||b.Source.HasAugment(39)?1.5f:1f);
+            if(a.Source.Team==b.Source.Team || Mathf.Abs(a.At-b.At)>window)return false;
             Vector3 gap=b.Source.transform.position-a.Source.transform.position;gap.y=0;
             if(gap.sqrMagnitude<.04f || gap.sqrMagnitude>2.3f*2.3f)return false;
             Vector3 axis=gap.normalized;
@@ -50,11 +51,15 @@ namespace BigBattle
                     var b=strikes[j];if(i==j || !Valid(b) || !Meets(a,b))continue;
                     a.Consumed=b.Consumed=true;ClashCount++;
                     Vector3 contact=(a.Source.transform.position+b.Source.transform.position)*.5f+Vector3.up*1.05f;
-                    world.Fx.Slash(a.Source.transform.position,a.Aim,Art.Mint,a.Combo);
-                    world.Fx.Slash(b.Source.transform.position,b.Aim,Art.Coral,b.Combo);
+                    world.Fx.Slash(a.Source.transform.position,a.Aim,world.TeamColor(a.Source.Team),a.Combo);
+                    world.Fx.Slash(b.Source.transform.position,b.Aim,world.TeamColor(b.Source.Team),b.Combo);
                     world.Fx.Clash(contact);world.Sound.Play(SoundCue.Clash);
                     a.Source.WeaponRecoil(-a.Aim);b.Source.WeaponRecoil(-b.Aim);
-                    world.HitPause(true);world.CameraRig.Impact(a.Aim,.8f);world.Input.Rumble(.5f,.09f);
+                    if(a.Source.HasAugment(39))a.Source.Heal(a.Source.MaxHealth*.15f);
+                    if(b.Source.HasAugment(39))b.Source.Heal(b.Source.MaxHealth*.15f);
+                    world.HitPause(true);
+                    if(world.IsLocalHuman(a.Source)){var cam=world.CameraFor(a.Source);if(cam!=null)cam.Impact(a.Aim,.8f);var inp=world.InputFor(a.Source);if(inp!=null)inp.Rumble(.5f,.09f);}
+                    if(world.IsLocalHuman(b.Source)){var cam=world.CameraFor(b.Source);if(cam!=null)cam.Impact(b.Aim,.8f);var inp=world.InputFor(b.Source);if(inp!=null)inp.Rumble(.5f,.09f);}
                     break;
                 }
             }
@@ -67,7 +72,7 @@ namespace BigBattle
                 if(strike.Thrust)world.HitCapsule(strike.Source,strike.Origin,strike.Source.transform.position+strike.Aim*.95f,.85f,42,.55f);
                 else world.HitArea(strike.Source,strike.Source.transform.position,1.85f,strike.Aim,.32f,damage,strike.Combo==2?.45f:.18f);
                 if(strike.Thrust)world.Fx.Thrust(strike.Origin,strike.Source.transform.position+strike.Aim*.95f,strike.Aim);
-                else world.Fx.Slash(strike.Source.transform.position,strike.Aim,strike.Source.Team==world.Player.Team?Art.Mint:Art.Coral,strike.Combo);
+                else world.Fx.Slash(strike.Source.transform.position,strike.Aim,world.TeamColor(strike.Source.Team),strike.Combo);
             }
             strikes.RemoveAll(strike=>!Valid(strike));
         }

@@ -260,6 +260,7 @@ namespace BigBattle
             yield return WitchChecks();
             yield return AliChecks();
             yield return LaneChecks();
+            yield return RiftChecks();
             Check(report.errors.Count==0,"No runtime errors or exceptions");
             report.result=report.failed==0?"PASS":"FAIL";
             File.WriteAllText(Path.Combine(output,"report.json"),JsonUtility.ToJson(report,true));

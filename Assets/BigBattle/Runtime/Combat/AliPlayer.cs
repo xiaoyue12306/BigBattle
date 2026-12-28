@@ -22,23 +22,34 @@ namespace BigBattle
         protected void SetupAli(GameRoot world,int team,float health,bool dummy)
         {
             Initialize(world,team,health,8,dummy);Speed=5;rig=Visual.GetComponent<AliVisual>();
-            Art.Ring("Ali team ring",transform,.62f,.055f,team==0?Art.Mint:Art.Coral);GhostArt.Pointer(transform,team==0?Art.Yellow:Art.Coral);
+            teamRing=Art.Ring("Ali team ring",transform,.62f,.055f,team==0?Art.Mint:Art.Coral).transform;
+            teamPointer=GhostArt.Pointer(transform,team==0?Art.Yellow:Art.Coral).GetComponent<Renderer>();
+            parryRing=Art.Ring("振刀架势环",transform,1.04f,.085f,new Color(.56f,.92f,1f),.045f,48).transform;parryRing.gameObject.SetActive(false);
             Facing=Vector3.back;transform.rotation=Quaternion.LookRotation(Facing);
         }
+        public override void SetTeamTint(Color color)
+        {
+            string hex=ColorUtility.ToHtmlStringRGB(color);
+            if(teamRing!=null)teamRing.GetComponent<Renderer>().sharedMaterial=Art.Mat("ring"+hex,color,true);
+            if(teamPointer!=null)teamPointer.sharedMaterial=Art.Mat("c"+hex,color);
+        }
+        public override void ReduceCooldowns(float seconds){base.ReduceCooldowns(seconds);ready-=seconds;}
         public override void Tick(CombatInput input)
         {
             if(!Alive)return;Vector3 move=new Vector3(input.Move.x,0,input.Move.y);
+            if(TickRiftMovement(input,move))return;
             if(!Controlled)
             {
                 if(move.sqrMagnitude>.001f)Facing=move.normalized;
-                transform.position=World.Clamp(transform.position+move*Speed*MovementScale*Time.deltaTime);
+                transform.position=World.Clamp(transform.position+move*Speed*MovementScale*Time.deltaTime*(Parrying?.72f:1f));
                 if(input.Attack)Cast(0,move);
             }
             transform.rotation=Quaternion.Slerp(transform.rotation,Quaternion.LookRotation(Facing),1-Mathf.Exp(-Time.deltaTime*18));Visual.Animate(Controlled?0:move.magnitude,false);
+            TickParryAura();
         }
         public override bool Cast(int skill,Vector3 movement)
         {
-            if(skill!=0 || !Alive || Controlled || Remaining(0)>0 || World.Paused || (World.State!=SessionState.Practice && World.State!=SessionState.Battle))return false;
+            if(skill!=0 || !Alive || Controlled || Parrying || Remaining(0)>0 || World.Paused || (World.State!=SessionState.Practice && World.State!=SessionState.Battle))return false;
             if(!World.Bubbles.Place(this,transform.position,BaseAttackDamage*AttackScale))return false;
             ready=Time.time+Cooldown(0);uses++;Reveal();if(rig!=null)rig.PlayPlace();return true;
         }

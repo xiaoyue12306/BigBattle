@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace BigBattle
 {
-    public enum MatchMode { Garden,FlowerLane }
+    public enum MatchMode { Garden,FlowerLane,Rift }
     public sealed partial class GameRoot
     {
         public MatchMode PreferredMode {get;set;}
@@ -10,7 +10,7 @@ namespace BigBattle
         public LaneMatch Lane {get;private set;}
         public bool IsLane=>ActiveMode==MatchMode.FlowerLane && Lane!=null;
         GameObject gardenMap,laneMap;
-        public Vector3 Clamp(Vector3 point)=>IsLane?Lane.ClampSolid(point):GardenArena.Clamp(point);
+        public Vector3 Clamp(Vector3 point)=>IsRift?Rift.Clamp(point):IsLane?Lane.ClampSolid(point):GardenArena.Clamp(point);
         public static readonly HeroKind[] BattleHeroes={HeroKind.Banana,HeroKind.Yueyue,HeroKind.Ali};
         public bool MayhemLobby {get;private set;}public HeroKind DraftHero {get;private set;}public int HeroRerolls {get;private set;}
         public bool ChoosingAugment=>IsLane && Lane.Offer!=null;
