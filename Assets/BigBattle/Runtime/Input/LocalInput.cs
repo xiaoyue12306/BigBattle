@@ -4,222 +4,207 @@ using UnityEngine;
 
 namespace BigBattle
 {
-    public enum InputKind { Keyboard, Xbox }
-
-    [Serializable]
-    public struct InputBinding
-    {
-        public InputKind Kind;
-        public int DeviceIndex;
-        public int KeyboardLayout;
-    }
+    public enum InputKind { KeyboardMouse=0, Keyboard2=1, Xbox=2 }
 
     public struct CombatInput
     {
-        public Vector2 Move;
-        public bool Attack, Thrust, Peel, Dodge, Ultimate, UltimateHeld, Pause, Session, Confirm, Sparring, PracticeCharge, LaneBattle,Reroll,Interact;
-        public bool Parry, Hook, Party, Back;
-        public int MenuStep;
+        public Vector2 Move, AimDelta;
+        public bool Fire, AltFire, Jump, Ability1, Ability2, Ultimate, Reload, Pause;
+        public bool Confirm, Back, MenuLeft, MenuRight, MenuUp, MenuDown, Join, ToggleMode;
     }
 
-    // Controllers are addressed by XInput slot, never by one shared global axis.
+    // ZERO FRONTLINE input:
+    //  P1: keyboard + mouse, or an Xbox controller (toggle in hero select with Tab).
+    //  P2: keyboard #2 (arrows + numpad) or an Xbox controller, joining in hero select.
+    // Local same-screen, per-player input streams; gamepad / keyboard-2 aim ships with aim assist.
     public sealed class LocalInput
     {
-        public InputBinding Binding { get; private set; }
-        public string DeviceLabel { get; private set; } = "键盘";
-        public bool ControllerConnected { get; private set; }
+        public InputKind Kind {get;private set;}
+        public int XboxSlot {get;private set;}
+        public string DeviceLabel {get;private set;}
+        public bool ControllerConnected {get;private set;}
         public bool Injected;
         public CombatInput InjectedFrame;
+        public float MouseSensitivity=2.6f, StickSensitivity=170f, KeyAimSpeed=150f;
         ushort previousButtons;
-        byte previousTrigger;
-        float previousMenuAxis;
-        float rumbleEnd;
-        bool vibrationActive;
-        bool autoSwitch;
-
-        public LocalInput(InputBinding binding, bool allowSinglePlayerDeviceSwitch = false)
+        Vector2 previousMenuAxis;
+        float previousMoveX,previousMoveY;
+        public LocalInput(InputKind kind,int xboxSlot=0){SetDevice(kind,xboxSlot);}
+        public void SetDevice(InputKind kind,int xboxSlot=0)
         {
-            Binding = binding; autoSwitch = allowSinglePlayerDeviceSwitch;
-            DeviceLabel = binding.Kind == InputKind.Xbox ? "Xbox" : "键盘";
+            Kind=kind;XboxSlot=xboxSlot;previousButtons=0;previousMenuAxis=Vector2.zero;previousMoveX=0;previousMoveY=0;
+            DeviceLabel=kind==InputKind.Xbox?("Xbox #"+(xboxSlot+1)):kind==InputKind.Keyboard2?"键盘 2 (方向键+小键盘)":"键盘 + 鼠标";
         }
-
-        // Local party play fixes each seat to one device. Windows still merges
-        // both physical keyboards; the two layouts are deliberately distinct.
-        public void ConfigureForParty(InputBinding? fixedBinding = null)
+        public bool AimAssistActive=>Kind==InputKind.Xbox||Kind==InputKind.Keyboard2;
+        public bool PollConnected()
         {
-            autoSwitch = false; previousButtons = 0; previousMenuAxis = 0; previousTrigger = 0;
-            if (fixedBinding.HasValue) Binding = fixedBinding.Value;
-            else if (Binding.Kind == InputKind.Keyboard) Binding = new InputBinding { Kind = InputKind.Keyboard, DeviceIndex = 0, KeyboardLayout = 0 };
-            DeviceLabel = PartyDeviceName(Binding);
+            if(Kind!=InputKind.Xbox)return true;
+            XInput.State state;ControllerConnected=XInput.TryRead(XboxSlot,out state);return ControllerConnected;
         }
-
-        public void ReturnToSolo()
-        {
-            autoSwitch = true; Binding = new InputBinding { Kind = InputKind.Keyboard, DeviceIndex = 0, KeyboardLayout = 0 };
-            DeviceLabel = "键盘"; previousButtons = 0; previousMenuAxis = 0; previousTrigger = 0; StopRumble();
-        }
-
-        public static string PartyDeviceName(InputBinding binding)
-        {
-            if (binding.Kind == InputKind.Xbox) return "Xbox " + (binding.DeviceIndex + 1);
-            return binding.KeyboardLayout == 1 ? "键盘 · 方向键+小键盘" : "键盘 · WASD";
-        }
-
         public CombatInput Read()
         {
-            if (Injected) return InjectedFrame;
-            var frame = Binding.Kind == InputKind.Keyboard || autoSwitch ? ReadKeyboard(Binding.KeyboardLayout) : default(CombatInput);
-            bool keyboardActive = frame.Move.sqrMagnitude > .01f || frame.Attack || frame.Thrust || frame.Peel || frame.Dodge || frame.Ultimate || frame.Pause || frame.Session || frame.Confirm || frame.Sparring || frame.LaneBattle;
-            keyboardActive |= frame.Reroll || frame.Interact || frame.Parry || frame.Hook || frame.Party || frame.Back;
-            if (keyboardActive) DeviceLabel = autoSwitch ? "键盘" : PartyDeviceName(Binding);
-            XInput.State state;
-            ControllerConnected = false;state = default(XInput.State);
-            if (Binding.Kind == InputKind.Xbox || autoSwitch) ControllerConnected = XInput.TryRead(Binding.DeviceIndex, out state);
-            if (!ControllerConnected && autoSwitch)
+            if(Injected)return InjectedFrame;
+            switch(Kind)
             {
-                for(int index=0;index<4;index++)
-                {
-                    if(!XInput.TryRead(index,out state))continue;
-                    var binding=Binding;binding.DeviceIndex=index;Binding=binding;
-                    ControllerConnected=true;break;
-                }
+                case InputKind.Xbox:return ReadXbox();
+                case InputKind.Keyboard2:return ReadKeyboard2();
+                default:return ReadKeyboardMouse();
             }
-            if (ControllerConnected)
-            {
-                ushort buttons = state.Gamepad.Buttons;
-                Func<ushort, bool> pressed = mask => (buttons & mask) != 0 && (previousButtons & mask) == 0;
-                Vector2 move = Deadzone(new Vector2(state.Gamepad.ThumbLX / 32767f, state.Gamepad.ThumbLY / 32767f));
-                int menuStep = pressed(XInput.Up) ? -1 : pressed(XInput.Down) ? 1 : 0;
-                if (Mathf.Abs(previousMenuAxis) < .5f && Mathf.Abs(move.y) > .5f) menuStep = move.y > 0 ? -1 : 1;
-                previousMenuAxis = move.y;
-                bool trigger = state.Gamepad.RightTrigger > 128;
-                bool hookPressed = trigger && previousTrigger <= 128; previousTrigger = state.Gamepad.RightTrigger;
-                if (move.sqrMagnitude > .01f || buttons != 0 || trigger)
-                {
-                    DeviceLabel = !autoSwitch && Binding.Kind == InputKind.Xbox ? PartyDeviceName(Binding) : "Xbox";
-                    if (!keyboardActive) frame.Move = move;
-                }
-                frame.Attack |= (buttons & XInput.X) != 0;
-                frame.Thrust |= pressed(XInput.A);
-                frame.Peel |= pressed(XInput.B);
-                frame.Dodge |= pressed(XInput.LB);
-                frame.Ultimate |= pressed(XInput.Y);
-                frame.UltimateHeld |= (buttons & XInput.Y) != 0;
-                frame.Parry |= pressed(XInput.RB);
-                frame.Hook |= hookPressed;
-                frame.PracticeCharge |= pressed(XInput.Left);
-                frame.LaneBattle |= pressed(XInput.Up);
-                frame.Party |= pressed(XInput.Down);
-                frame.Pause |= pressed(XInput.Start);
-                frame.Session |= pressed(XInput.Back);
-                frame.Back |= pressed(XInput.Back);
-                frame.Sparring |= pressed(XInput.Right);
-                frame.Interact |= pressed(XInput.Right);frame.Reroll |= pressed(XInput.Y);
-                frame.Confirm |= pressed(XInput.A);
-                if (menuStep != 0) frame.MenuStep = menuStep;
-                previousButtons = buttons;
-            }
-            else { previousButtons = 0; previousMenuAxis = 0; previousTrigger = 0; }
-            if (vibrationActive && Time.unscaledTime >= rumbleEnd) StopRumble();
-            return frame;
         }
-
-        public static Vector2 Deadzone(Vector2 value)
+        CombatInput ReadKeyboardMouse()
         {
-            float length = value.magnitude;
-            if (length < .2f) return Vector2.zero;
-            return value.normalized * Mathf.Clamp01((length - .2f) / .8f);
-        }
-
-        static CombatInput ReadKeyboard(int layout)
-        {
-            // Layout 1 serves local party players. These are key ranges, not
-            // physical keyboards; Windows merges physical devices into one stream.
-            bool second = layout == 1;
-            KeyCode up = second ? KeyCode.UpArrow : KeyCode.W;
-            KeyCode down = second ? KeyCode.DownArrow : KeyCode.S;
-            KeyCode left = second ? KeyCode.LeftArrow : KeyCode.A;
-            KeyCode right = second ? KeyCode.RightArrow : KeyCode.D;
-            Vector2 move = new Vector2((Input.GetKey(right) ? 1 : 0) - (Input.GetKey(left) ? 1 : 0), (Input.GetKey(up) ? 1 : 0) - (Input.GetKey(down) ? 1 : 0));
+            float dx=0,dy=0;
+            try{dx=Input.GetAxisRaw("Mouse X")*MouseSensitivity;dy=Input.GetAxisRaw("Mouse Y")*MouseSensitivity;}catch(ArgumentException){}
+            float x=(Input.GetKey(KeyCode.D)?1:0)-(Input.GetKey(KeyCode.A)?1:0);
+            float y=(Input.GetKey(KeyCode.W)?1:0)-(Input.GetKey(KeyCode.S)?1:0);
             return new CombatInput
             {
-                Move = Vector2.ClampMagnitude(move, 1),
-                Attack = Input.GetKey(second ? KeyCode.Keypad1 : KeyCode.J),
-                Thrust = Input.GetKeyDown(second ? KeyCode.Keypad2 : KeyCode.K),
-                Peel = Input.GetKeyDown(second ? KeyCode.Keypad3 : KeyCode.L),
-                Dodge = Input.GetKeyDown(second ? KeyCode.Keypad0 : KeyCode.Space),
-                Ultimate = Input.GetKeyDown(second ? KeyCode.Keypad5 : KeyCode.I),
-                UltimateHeld = Input.GetKey(second ? KeyCode.Keypad5 : KeyCode.I),
-                Parry = Input.GetKeyDown(second ? KeyCode.Keypad4 : KeyCode.Q),
-                Hook = Input.GetKeyDown(second ? KeyCode.Keypad6 : KeyCode.E),
-                PracticeCharge = Input.GetKeyDown(second ? KeyCode.Keypad7 : KeyCode.H),
-                LaneBattle = Input.GetKeyDown(second ? KeyCode.Keypad8 : KeyCode.N),
-                Party = !second && Input.GetKeyDown(KeyCode.B),
-                Back = Input.GetKeyDown(second ? KeyCode.KeypadMinus : KeyCode.Backspace),
-                Reroll=Input.GetKeyDown(second ? KeyCode.Keypad9 : KeyCode.R),Interact=Input.GetKeyDown(second ? KeyCode.Keypad6 : KeyCode.E),
-                Pause = Input.GetKeyDown(KeyCode.Escape),
-                Session = Input.GetKeyDown(second ? KeyCode.KeypadDivide : KeyCode.F),
-                Sparring = Input.GetKeyDown(second ? KeyCode.Keypad7 : KeyCode.G),
-                Confirm = second ? Input.GetKeyDown(KeyCode.KeypadEnter) : Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.J),
-                MenuStep = second
-                    ? (Input.GetKeyDown(KeyCode.UpArrow) ? -1 : Input.GetKeyDown(KeyCode.DownArrow) ? 1 : 0)
-                    : (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow) ? -1 : Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow) ? 1 : 0)
+                Move=Vector2.ClampMagnitude(new Vector2(x,y),1f),
+                AimDelta=new Vector2(dx,dy),
+                Fire=Input.GetMouseButton(0),
+                AltFire=Input.GetMouseButton(1),
+                Jump=Input.GetKeyDown(KeyCode.Space),
+                Ability1=Input.GetKeyDown(KeyCode.LeftShift),
+                Ability2=Input.GetKeyDown(KeyCode.E),
+                Ultimate=Input.GetKeyDown(KeyCode.Q),
+                Reload=Input.GetKeyDown(KeyCode.R),
+                Pause=Input.GetKeyDown(KeyCode.Escape),
+                Confirm=Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter)||Input.GetKeyDown(KeyCode.Space),
+                Back=Input.GetKeyDown(KeyCode.Backspace),
+                MenuLeft=Input.GetKeyDown(KeyCode.A)||Input.GetKeyDown(KeyCode.LeftArrow),
+                MenuRight=Input.GetKeyDown(KeyCode.D)||Input.GetKeyDown(KeyCode.RightArrow),
+                MenuUp=Input.GetKeyDown(KeyCode.W)||Input.GetKeyDown(KeyCode.UpArrow),
+                MenuDown=Input.GetKeyDown(KeyCode.S)||Input.GetKeyDown(KeyCode.DownArrow)
             };
         }
-
-        public void Rumble(float amount, float duration)
+        CombatInput ReadKeyboard2()
         {
-            if (Binding.Kind != InputKind.Xbox) return;
-            XInput.Vibrate(Binding.DeviceIndex, amount);
-            rumbleEnd = Time.unscaledTime + duration;
-            vibrationActive = true;
+            float dt=Time.unscaledDeltaTime;
+            var m=new Vector2((Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0),(Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.DownArrow)?1:0));
+            float ax=((Input.GetKey(KeyCode.Keypad6)?1:0)-(Input.GetKey(KeyCode.Keypad4)?1:0))*KeyAimSpeed*dt;
+            float ay=((Input.GetKey(KeyCode.Keypad8)?1:0)-(Input.GetKey(KeyCode.Keypad5)?1:0))*KeyAimSpeed*.72f*dt;
+            return new CombatInput
+            {
+                Move=Vector2.ClampMagnitude(m,1f),
+                AimDelta=new Vector2(ax,ay),
+                Fire=Input.GetKey(KeyCode.Keypad0),
+                AltFire=Input.GetKey(KeyCode.KeypadPeriod),
+                Jump=Input.GetKeyDown(KeyCode.RightShift),
+                Ability1=Input.GetKeyDown(KeyCode.Keypad1),
+                Ability2=Input.GetKeyDown(KeyCode.Keypad2),
+                Ultimate=Input.GetKeyDown(KeyCode.Keypad3),
+                Reload=Input.GetKeyDown(KeyCode.KeypadPlus),
+                Pause=Input.GetKeyDown(KeyCode.KeypadEnter),
+                Confirm=Input.GetKeyDown(KeyCode.Keypad0)||Input.GetKeyDown(KeyCode.KeypadEnter),
+                Back=Input.GetKeyDown(KeyCode.KeypadPeriod),
+                Join=Input.GetKeyDown(KeyCode.Keypad0),
+                MenuLeft=(Input.GetKeyDown(KeyCode.LeftArrow)||Input.GetKeyDown(KeyCode.Keypad4)),
+                MenuRight=Input.GetKeyDown(KeyCode.RightArrow)||Input.GetKeyDown(KeyCode.Keypad6),
+                MenuUp=Input.GetKeyDown(KeyCode.UpArrow)||Input.GetKeyDown(KeyCode.Keypad8),
+                MenuDown=Input.GetKeyDown(KeyCode.DownArrow)||Input.GetKeyDown(KeyCode.Keypad5)
+            };
         }
-
-        public void StopRumble() { if (Binding.Kind == InputKind.Xbox || vibrationActive) XInput.Vibrate(Binding.DeviceIndex, 0); vibrationActive = false; }
+        CombatInput ReadXbox()
+        {
+            XInput.State state;ControllerConnected=XInput.TryRead(XboxSlot,out state);
+            if(!ControllerConnected){previousButtons=0;previousMenuAxis=Vector2.zero;previousMoveX=0;previousMoveY=0;return default(CombatInput);}
+            ushort buttons=state.Gamepad.Buttons;
+            Func<ushort,bool> pressed=mask=>(buttons&mask)!=0&&(previousButtons&mask)==0;
+            Vector2 move=Deadzone(new Vector2(state.Gamepad.ThumbLX/32767f,state.Gamepad.ThumbLY/32767f));
+            Vector2 aim=Deadzone(new Vector2(state.Gamepad.ThumbRX/32767f,state.Gamepad.ThumbRY/32767f));
+            float ax=Deadzone(new Vector2(move.x,0)).x, ay=Deadzone(new Vector2(0,move.y)).y;
+            bool menuLeft=pressed(XInput.Left)||(ax<-.65f&&previousMoveX>=-.65f);
+            bool menuRight=pressed(XInput.Right)||(ax>.65f&&previousMoveX<=.65f);
+            bool menuUp=pressed(XInput.Up)||(ay>.65f&&previousMoveY<=.65f);
+            bool menuDown=pressed(XInput.Down)||(ay<-.65f&&previousMoveY>=-.65f);
+            previousMoveX=ax;previousMoveY=ay;
+            var frame=new CombatInput
+            {
+                Move=move,
+                AimDelta=aim*StickSensitivity*Time.unscaledDeltaTime,
+                Fire=state.Gamepad.RightTrigger>128,
+                AltFire=state.Gamepad.LeftTrigger>128,
+                Jump=pressed(XInput.A),
+                Ability1=pressed(XInput.LB),
+                Ability2=pressed(XInput.RB),
+                Ultimate=pressed(XInput.Y),
+                Reload=pressed(XInput.X),
+                Pause=pressed(XInput.Start),
+                Confirm=pressed(XInput.A),
+                Back=pressed(XInput.Back),
+                Join=pressed(XInput.A),
+                ToggleMode=pressed(XInput.B),
+                MenuLeft=menuLeft,
+                MenuRight=menuRight,
+                MenuUp=menuUp,
+                MenuDown=menuDown
+            };
+            previousButtons=buttons;return frame;
+        }
+        public static Vector2 Deadzone(Vector2 value)
+        {
+            float length=value.magnitude;if(length<.2f)return Vector2.zero;
+            return value.normalized*Mathf.Clamp01((length-.2f)/.8f);
+        }
+        public void StopRumble(){if(Kind==InputKind.Xbox)XInput.Vibrate(XboxSlot,0);}
+        public void Rumble(float left,float right){if(Kind!=InputKind.Xbox)return;XInput.Vibrate(XboxSlot,left,right);}
     }
 
     public static class XInput
     {
-        public const ushort Up = 0x0001, Down = 0x0002, Left = 0x0004, Right = 0x0008, Start = 0x0010, Back = 0x0020, LB = 0x0100, RB = 0x0200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
-        [StructLayout(LayoutKind.Sequential)] public struct Pad { public ushort Buttons; public byte LeftTrigger, RightTrigger; public short ThumbLX, ThumbLY, ThumbRX, ThumbRY; }
+        public const ushort Up=0x0001,Down=0x0002,Left=0x0004,Right=0x0008,Start=0x0010,Back=0x0020,LB=0x0100,RB=0x0200,A=0x1000,B=0x2000,X=0x4000,Y=0x8000;
+        [StructLayout(LayoutKind.Sequential)] public struct Pad { public ushort Buttons; public byte LeftTrigger,RightTrigger; public short ThumbLX,ThumbLY,ThumbRX,ThumbRY; }
         [StructLayout(LayoutKind.Sequential)] public struct State { public uint Packet; public Pad Gamepad; }
-        [StructLayout(LayoutKind.Sequential)] struct Vibration { public ushort Left, Right; }
-        static bool available = true;
-        [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")] static extern uint GetState(uint index, out State state);
-        [DllImport("xinput1_4.dll", EntryPoint = "XInputSetState")] static extern uint SetState(uint index, ref Vibration vibration);
-        public static bool TryRead(int index, out State state)
+        [StructLayout(LayoutKind.Sequential)] struct Vibration { public ushort Left,Right; }
+        static bool available=true;
+        [DllImport("xinput1_4.dll",EntryPoint="XInputGetState")] static extern uint GetState(uint index,out State state);
+        [DllImport("xinput1_4.dll",EntryPoint="XInputSetState")] static extern uint SetState(uint index,ref Vibration vibration);
+        public static bool TryRead(int index,out State state)
         {
-            state = default(State);
-            if (!available || index < 0 || index > 3) return false;
-            try { return GetState((uint)index, out state) == 0; }
-            catch (DllNotFoundException) { available = false; return false; }
-            catch (EntryPointNotFoundException) { available = false; return false; }
+            state=default(State);if(!available||index<0||index>3)return false;
+            try{return GetState((uint)index,out state)==0;}catch(DllNotFoundException){available=false;return false;}catch(EntryPointNotFoundException){available=false;return false;}
         }
-        public static void Vibrate(int index, float amount)
+        public static void Vibrate(int index,float amount)=>Vibrate(index,amount,amount*.6f);
+        public static void Vibrate(int index,float left,float right)
         {
-            if (!available || index < 0 || index > 3) return;
-            var v = new Vibration { Left = (ushort)(Mathf.Clamp01(amount) * 30000), Right = (ushort)(Mathf.Clamp01(amount) * 18000) };
-            try { SetState((uint)index, ref v); }
-            catch (DllNotFoundException) { available = false; }
-            catch (EntryPointNotFoundException) { available = false; }
+            if(!available||index<0||index>3)return;
+            var v=new Vibration{Left=(ushort)(Mathf.Clamp01(left)*30000),Right=(ushort)(Mathf.Clamp01(right)*30000)};
+            try{SetState((uint)index,ref v);}catch(DllNotFoundException){available=false;}catch(EntryPointNotFoundException){available=false;}
         }
     }
 
     public static class SplitScreenLayout
     {
-        public const int MaxPlayers = 5;
+        public const int MaxPlayers=2;
         public static Rect[] ForPlayers(int count)
         {
-            if (count < 1 || count > MaxPlayers) throw new ArgumentOutOfRangeException(nameof(count));
-            if (count == 1) return new[] { new Rect(0, 0, 1, 1) };
-            if (count == 2) return new[] { new Rect(0, 0, .5f, 1), new Rect(.5f, 0, .5f, 1) };
-            var result = new Rect[count];
-            int bottom = count == 5 ? 3 : 2;
-            for (int i = 0; i < count; i++)
-                result[i] = i < 2 ? new Rect(i * .5f, .5f, .5f, .5f) : new Rect((i - 2) / (float)bottom, 0, 1f / bottom, .5f);
-            // Three players use the full lower half for the third camera.
-            if (count == 3) result[2] = new Rect(0, 0, 1, .5f);
-            return result;
+            if(count<1||count>MaxPlayers)throw new ArgumentOutOfRangeException(nameof(count));
+            if(count==1)return new[]{new Rect(0,0,1,1)};
+            return new[]{new Rect(0,0,.5f,1),new Rect(.5f,0,.5f,1)};
         }
+    }
+
+    // Pure helper used by cameras, bots, preview capture and checks.
+    public static class FollowCameraMath
+    {
+        public static Vector3 FlatForward(float yaw)=>new Vector3(Mathf.Sin(yaw*Mathf.Deg2Rad),0,Mathf.Cos(yaw*Mathf.Deg2Rad));
+        public static Vector3 FlatRight(float yaw)=>new Vector3(Mathf.Cos(yaw*Mathf.Deg2Rad),0,-Mathf.Sin(yaw*Mathf.Deg2Rad));
+        // Pure managed math (no Quaternion native call) so offline source checks can exercise it.
+        public static Vector3 LookDirection(float yaw,float pitch)
+        {
+            float yr=yaw*Mathf.Deg2Rad,pr=pitch*Mathf.Deg2Rad;float cp=Mathf.Cos(pr);
+            return new Vector3(Mathf.Sin(yr)*cp,-Mathf.Sin(pr),Mathf.Cos(yr)*cp);
+        }
+        public static Vector2 MoveToWorld(Vector2 move,float yaw)
+        {
+            Vector3 f=FlatForward(yaw),r=FlatRight(yaw);Vector3 d=f*move.y+r*move.x;return new Vector2(d.x,d.z);
+        }
+        public static Vector3 MoveToWorld3(Vector2 move,float yaw)
+        {
+            Vector3 f=FlatForward(yaw),r=FlatRight(yaw);return f*move.y+r*move.x;
+        }
+        public static float AngleDelta(float fromYaw,float toYaw){return Mathf.Repeat(toYaw-fromYaw+180f,360f)-180f;}
+        public static float AngleDeltaDeg(float from,float to)=>Mathf.Repeat(to-from+180f,360f)-180f;
+        public static float ApproachAngle(float current,float target,float maxStep) => current+Mathf.Clamp(AngleDeltaDeg(current,target),-maxStep,maxStep);
     }
 }

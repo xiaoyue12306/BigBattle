@@ -1,88 +1,110 @@
-using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
-using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace BigBattle.Editor
 {
+    // Build pipeline for BIGBATTLE: ZERO FRONTLINE.
+    // Tools/Build.ps1 invokes BigBattle.Editor.ProjectBuilder.Build in Tuanjie batchmode.
     public static class ProjectBuilder
     {
         public const string ScenePath="Assets/BigBattle/Scenes/BananaGarden.unity";
-        [MenuItem("Tools/BigBattle/1. Generate and open garden scene")]
+        public const string BuildPath="Builds/Windows/BigBattle.exe";
+        public const string Version="1.0.0";
+        static readonly string[] AlwaysShaders=
+        {
+            "BigBattle/RealisticPbr","BigBattle/RealisticGround","BigBattle/DaySkybox","BigBattle/HoloShield","BigBattle/FxAdditive",
+            "BigBattle/AdditiveAura","BigBattle/SoftShadow","BigBattle/CombatFX","BigBattle/SoulParticle","BigBattle/SpriteAlpha","Hidden/BigBattle/CinematicPost"
+        };
+
+        [MenuItem("Tools/BigBattle/Build Windows Player")]
+        public static void Build()
+        {
+            Configure();
+            CreateScene();
+            BuildWindows();
+        }
+        public static void Configure()
+        {
+            Directory.CreateDirectory("Assets/BigBattle/Scenes");
+            Directory.CreateDirectory("Builds/Windows");
+            Directory.CreateDirectory("Artifacts");
+            PlayerSettings.companyName="BigBattle";
+            PlayerSettings.productName="BigBattle";
+            PlayerSettings.bundleVersion=Version;
+            PlayerSettings.colorSpace=ColorSpace.Linear;
+            PlayerSettings.defaultScreenWidth=1600;
+            PlayerSettings.defaultScreenHeight=900;
+            PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
+            PlayerSettings.defaultIsNativeResolution=false;
+            PlayerSettings.runInBackground=true;
+            PlayerSettings.resizableWindow=true;
+            PlayerSettings.visibleInBackground=true;
+            ConfigureShaders();
+            AssetDatabase.SaveAssets();
+        }
+        static void ConfigureShaders()
+        {
+            var gsAssets=AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+            if(gsAssets==null||gsAssets.Length==0){Debug.LogWarning("GraphicsSettings asset not found");return;}
+            var so=new SerializedObject(gsAssets[0]);
+            var arr=so.FindProperty("m_AlwaysIncludedShaders");
+            if(arr==null){Debug.LogWarning("m_AlwaysIncludedShaders not found");return;}
+            var existing=new HashSet<string>();
+            for(int i=0;i<arr.arraySize;i++){var o=arr.GetArrayElementAtIndex(i).objectReferenceValue as Shader;if(o!=null)existing.Add(o.name);}
+            foreach(var name in AlwaysShaders)
+            {
+                var sh=Shader.Find(name);
+                if(sh==null){Debug.LogWarning("Shader not found for always-included list: "+name);continue;}
+                if(existing.Contains(sh.name))continue;
+                arr.InsertArrayElementAtIndex(arr.arraySize);
+                arr.GetArrayElementAtIndex(arr.arraySize-1).objectReferenceValue=sh;
+                existing.Add(sh.name);
+                Debug.Log("Registered always-included shader: "+name);
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
         public static void CreateScene()
         {
             Directory.CreateDirectory("Assets/BigBattle/Scenes");
-            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-            new GameObject("BigBattle • Game session").AddComponent<GameRoot>();
-            EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(),ScenePath);
-            EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
+            var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            var root=new GameObject("GameRoot");
+            root.AddComponent<GameRoot>();
+            EditorSceneManager.SaveScene(scene,ScenePath);
             AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
         }
-        [MenuItem("Tools/BigBattle/2. Build Windows x64")]
         public static void BuildWindows()
         {
-            SkillTimelineBuilder.EnsureAssets();
-            SkillTimelineBuilder.ValidatePreview();
-            WitchModelImporter.Ensure();
-            AliModelImporter.Ensure();
-            Configure();
-            if(!File.Exists(ScenePath))CreateScene();
             Directory.CreateDirectory("Builds/Windows");
-            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {scenes=new[]{ScenePath},locationPathName="Builds/Windows/BigBattle.exe",target=BuildTarget.StandaloneWindows64,options=BuildOptions.None});
             Directory.CreateDirectory("Artifacts");
-            File.WriteAllText("Artifacts/build-result.txt",report.summary.result+"\nErrors: "+report.summary.totalErrors+"\nWarnings: "+report.summary.totalWarnings+"\nBytes: "+report.summary.totalSize);
-            if(report.summary.result!=BuildResult.Succeeded)throw new Exception("Windows build failed: "+report.summary.result);
-            Debug.Log("BIGBATTLE_BUILD_OK "+report.summary.totalSize+" bytes");
-        }
-        public static void Build(){MixamoBaker.Bake();CreateScene();BuildWindows();}
-        static void Configure()
-        {
-            PlayerSettings.companyName="BigBattle";PlayerSettings.productName="Banana Brawl";PlayerSettings.bundleVersion="0.14.0";
-            PlayerSettings.defaultScreenWidth=1600;PlayerSettings.defaultScreenHeight=900;
-            PlayerSettings.fullScreenMode=FullScreenMode.FullScreenWindow;PlayerSettings.resizableWindow=true;PlayerSettings.runInBackground=true;
-            PlayerSettings.colorSpace=ColorSpace.Linear;
-            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Standalone,ScriptingImplementation.Mono2x);
-            PlayerSettings.SetApiCompatibilityLevel(BuildTargetGroup.Standalone,ApiCompatibilityLevel.NET_Standard_2_0);
-            PlayerSettings.stripEngineCode=false;PlayerSettings.usePlayerLog=true;
-            // A newly added AssetPostprocessor can compile after a texture's
-            // first import. Ensure the same final settings on that first build.
-            foreach(string guid in AssetDatabase.FindAssets("t:Texture2D",new[]{"Assets/BigBattle/Resources/SoulVfx"}))
+            var opts=new BuildPlayerOptions
             {
-                var importer=AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(guid)) as TextureImporter;
-                int size=AssetDatabase.GUIDToAssetPath(guid).Contains("/Flipbooks/")?2048:512;
-                if(importer!=null && importer.maxTextureSize!=size){importer.maxTextureSize=size;importer.SaveAndReimport();}
-            }
-            // All art is generated at runtime, so retain the shaders explicitly.
-            var graphicsAssets=AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
-            if(graphicsAssets.Length>0)
+                scenes=new[]{ScenePath},
+                locationPathName=BuildPath,
+                target=BuildTarget.StandaloneWindows64,
+                options=BuildOptions.None
+            };
+            var report=BuildPipeline.BuildPlayer(opts);
+            var summary=report.summary;
+            string result=summary.result.ToString();
+            var lines=new List<string>
             {
-                var graphics=new SerializedObject(graphicsAssets[0]);
-                var included=graphics.FindProperty("m_AlwaysIncludedShaders");
-                // IMGUI's internal text/colored shaders are supplied by the
-                // engine. Adding their editor-only references causes DontSave
-                // serialization failures in Tuanjie player builds.
-                for(int i=included.arraySize-1;i>=0;i--)
-                {
-                    var shader=included.GetArrayElementAtIndex(i).objectReferenceValue as Shader;
-                    if(shader!=null && (shader.name=="GUI/Text Shader" || shader.name=="Hidden/Internal-Colored"))
-                    {
-                        included.GetArrayElementAtIndex(i).objectReferenceValue=null;
-                        included.DeleteArrayElementAtIndex(i);
-                    }
-                }
-                foreach(string shaderName in new[]{"Standard","Unlit/Color","BigBattle/CombatFX","BigBattle/BubbleEnergy","BigBattle/BladeEnergy","BigBattle/DoomEnergy","BigBattle/SequenceEnergy","BigBattle/SoulParticle","Hidden/BigBattle/SoulBloom"})
-                {
-                    Shader shader=Shader.Find(shaderName);if(shader==null)continue;
-                    bool found=false;for(int i=0;i<included.arraySize;i++)if(included.GetArrayElementAtIndex(i).objectReferenceValue==shader)found=true;
-                    if(!found){int index=included.arraySize;included.InsertArrayElementAtIndex(index);included.GetArrayElementAtIndex(index).objectReferenceValue=shader;}
-                }
-                graphics.ApplyModifiedPropertiesWithoutUndo();
-            }
-            EditorSettings.serializationMode=SerializationMode.ForceText;QualitySettings.vSyncCount=1;
-            QualitySettings.antiAliasing=4;QualitySettings.shadows=ShadowQuality.All;QualitySettings.shadowResolution=ShadowResolution.High;QualitySettings.shadowDistance=65;
-            AssetDatabase.SaveAssets();
+                result,
+                "Result: "+result,
+                "Errors: "+summary.totalErrors,
+                "Warnings: "+summary.totalWarnings,
+                "Bytes: "+summary.totalSize,
+                "Output: "+BuildPath,
+                "Version: "+Version
+            };
+            File.WriteAllLines("Artifacts/build-result.txt",lines);
+            Debug.Log("BIGBATTLE_BUILD_OK result="+result+" errors="+summary.totalErrors+" warnings="+summary.totalWarnings+" bytes="+summary.totalSize);
+            if(summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                throw new System.Exception("BigBattle build failed: "+result+" errors="+summary.totalErrors);
         }
     }
 }

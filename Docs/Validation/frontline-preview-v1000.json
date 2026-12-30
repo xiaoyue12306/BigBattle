@@ -1,0 +1,31 @@
+{
+  "version": "1.0.0",
+  "mode": "--frontline-preview",
+  "device": "NVIDIA GeForce RTX 4060 Ti",
+  "api": "Direct3D11",
+  "frames": 148,
+  "fps": 10,
+  "durationSeconds": 14.8,
+  "gif": {
+    "file": "Docs/Images/frontline-v1000.gif",
+    "width": 640,
+    "height": 360,
+    "bytes": 13268009,
+    "sha256": "fb447daf056b81846fe5e441bfa8f493fb43404427f52b3496a4d09d580135f8",
+    "frames": 148,
+    "loop": 0
+  },
+  "stills": [
+    "frontline-v1000-boss.png",
+    "frontline-v1000-coop-split.png",
+    "frontline-v1000-draft.png",
+    "frontline-v1000-pause.png",
+    "frontline-v1000-results.png",
+    "frontline-v1000-select-bulwark.png",
+    "frontline-v1000-select-falcon.png",
+    "frontline-v1000-select-lumen.png",
+    "frontline-v1000-select-party.png",
+    "frontline-v1000-select-vesper.png"
+  ],
+  "notes": "Real-time capture from the built Windows player: AI-driven hero-select turntable, staged 2P split-screen co-op fight with ults/pickups/souls, final Warden boss fight and roguelike draft overlay. Diagnostic capture, not manual play or a performance benchmark."
+}
