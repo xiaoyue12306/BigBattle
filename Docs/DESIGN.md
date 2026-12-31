@@ -1,4 +1,4 @@
-# ZERO FRONTLINE — Design & Architecture (v1.0.0)
+# ZERO FRONTLINE — Design & Architecture (v1.1.0)
 
 ## 1. Product definition
 
@@ -10,14 +10,14 @@ Design pillars:
 2. **Party co-op on the couch** — P2 joins from hero select with a controller or the second keyboard layout; the run is shared, each local player signs their own hero and picks their own roguelike augments; HUD/camera split automatically.
 3. **Roguelike unpredictability** — short run of three 战区: two random modifiers from six plus a fixed final boss stage; independent 3-choice drafts from 36 augments after each win (bots draft too); random supply drops every few seconds; random crit/proc rolls; randomized loot and enemy composition; fresh seed every run and on retry.
 4. **Naraka-like tension** — downed heroes leave a timed soulbloom teammates can channel for an instant revive; the storm zone shrinks and deals true damage ignoring defenses; grapple pickups launch heroes across the point; Vesper's deflect parries and reflects incoming damage.
-5. **Original procedural realism** — original PBR GGX materials, day sky with sun/clouds/aurora, runtime reflection cubemap, ACES post stack, hard-surface articulated armor rigs with procedural animation, original arctic research station, original synthesized SFX. No third-party models, textures (except retained CC0 particle sprites), fonts or audio.
+5. **Original procedural realism + Blender-authored garden assets** — original PBR GGX materials, night sky with moon/stars/clouds (DaySkybox night mode), runtime reflection cubemap, ACES post stack, hard-surface articulated armor rigs with procedural animation, original moonlit Chinese garden-tower courtyard **JADE TERRACE** assembled from a 15-prop Blender-authored pack (pagoda, pavilion, moon gates, paifang, plaster walls, balustrades, stone lanterns, scholar rocks, crates, bridge, bamboo, karst peaks), original synthesized SFX. No third-party models, textures (except retained CC0 particle sprites), fonts or audio.
 
 ## 2. Runtime architecture
 
 ```
 GameRoot (MonoBehaviour, scene root)
  ├─ phase state machine: HeroSelect / Countdown / Playing / RoundOver / Draft / Results (+Paused)
- ├─ ArcticStationMap (built once, persists across phases; weather & point visuals retinted per round)
+ ├─ ArcticStationMap (JADE TERRACE arena, built once, persists across phases; Blender garden prefabs + moon/lantern lighting; petals/fireflies & point visuals retinted per round)
  ├─ FrontlineSound (21 synthesized clips, 14-source pool)
  ├─ FrontlineVfx root + VfxRunner (transient effects, scaled time)
  ├─ HeroCamera P1 (+ P2 lazily activated; one AudioListener on P1)
@@ -62,11 +62,11 @@ Pure static rules (`Roguelike`) hold the 36-card table, 7 modifiers, pickup tabl
 
 ### Rendering (`PbrArt`, shaders, `ArcticStationMap`, `HeroRig`, `CinematicPost`)
 
-- **Shaders:** `BigBattle/RealisticPbr` (surface shader over Built-in Standard BRDF/GGX with procedural detail, wear, brushed streaks, upward-normal snow dusting, optional hazard stripes and HDR emission), `BigBattle/RealisticGround` (world-space concrete panels/seams/snow/ice/pad/ring/hazard lane painting), `BigBattle/DaySkybox` (procedural sky gradient, sun disc/halo, layered cloud noise, northern aurora ribbons), `BigBattle/HoloShield` (additive hex-grid/fresnel/scanline barrier, reused for spawn gates, Aegis barriers and the storm cylinder), `BigBattle/FxAdditive` + `SpriteAlpha` + `AdditiveAura` + `SoftShadow` + `CombatFX` + `SoulParticle` and the retained `Hidden/BigBattle/CinematicPost` (ACES, threshold bloom, small edge softening, vignette/grain/CA).
+- **Shaders:** `BigBattle/RealisticPbr` (surface shader over Built-in Standard BRDF/GGX with procedural detail, wear, brushed streaks, upward-normal snow dusting, optional hazard stripes and HDR emission), `BigBattle/RealisticGround` (snow-mode deck; `_Garden` branch paints the night courtyard: bluestone slabs with moss joints, lotus medallion pad with gold rings, koi pond ring with lily pads, timber boardwalks), `BigBattle/DaySkybox` (day sky gradient/sun/aurora; `_Night` branch adds indigo gradient, mottled moon with halo, twinkling stars and moonlit clouds), `BigBattle/HoloShield` (additive hex-grid/fresnel/scanline barrier, reused for spawn gates, Aegis barriers and the storm cylinder), `BigBattle/FxAdditive` + `SpriteAlpha` + `AdditiveAura` + `SoftShadow` + `CombatFX` + `SoulParticle` and the retained `Hidden/BigBattle/CinematicPost` (ACES, threshold bloom, small edge softening, vignette/grain/CA).
 - **Materials/meshes:** `PbrArt` caches parameter-keyed materials and parametric procedural meshes (rounded box with snapped-radius grid, ellipsoid, cylinder/cone, torus, planes/curved panels) and owns them. Environment reflection uses a small runtime-built cubemap assigned to `RenderSettings.customReflectionTexture`.
-- **Map:** built once, static parts batched via `StaticBatchingUtility.Combine`; dynamic reactor rings/point rings/gates/weather remain separate. All cover is data-driven (`Obstacle` AABBs) and shares one source for visuals, movement collision, hitscan/projectile hits and LOS.
+- **Map:** built once, static parts batched via `StaticBatchingUtility.Combine`; dynamic moon-pearl rings/point rings/gates/weather remain separate. Collision layout is unchanged from v1.0 (bounds, spawns, 18 symmetric `Obstacle` AABBs, ray planes) and still drives movement, hitscan/projectile hits and LOS. Visuals come from `Resources/Garden/<Name>/<Name>.prefab` via `GardenArt` (covers fitted onto the collision footprints; perimeter garden walls, paifang gates, pagoda/pavilion/moon-gate/kio-bridge/karst backdrop, lantern posts, bamboo); the BB-07 supply crate prefab is used for supply drops.
 - **Hero rigs:** a hierarchical skeleton (`Hips → Torso → Head / shoulders → elbows → hands → weapon`, hips → legs → knees → feet, plus cloth chains and extras) carrying layered rounded-box/ellipsoid armor parts. `HeroRig.Animate` procedurally layers walk cycles (phase-driven thighs/knees/feet), idle breathing, torso lean/twist from movement/dash/recoil, arm poses for aim, stun, reload, three cast kinds, ult and death; weapon orientation is overridden in world space to the aim pitch/reload tilt; cloth/extras sway/spin. Boss shares the skeleton with a 1.58 scale, heavy bulk and custom crystals/cannon.
-- **Post:** two cameras (P1/P2) each render with `CinematicPost`; HDR bloom threshold 1.18, intensity .22, exposure .96, vignette .17; lighting is tuned for a bright overcast arctic noon (sun 1.02, cool fill .32 from behind the blue camera side, trilight ambient, light fog).
+- **Post:** two cameras (P1/P2) each render with `CinematicPost`; HDR bloom threshold 1.18, intensity .22, exposure .96, vignette .17; lighting is tuned for a moonlit night courtyard (moon key 1.08 cool blue-white with soft shadows, warm lantern bounce fill .26, trilight night ambient, cool night fog, emissive lantern windows under bloom).
 
 ### Audio & VFX
 

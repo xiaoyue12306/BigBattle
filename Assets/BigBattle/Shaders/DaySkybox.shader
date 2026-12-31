@@ -11,6 +11,8 @@ Shader "BigBattle/DaySkybox"
         _Exposure ("Exposure", Range(.2,2)) = 1.05
         _Clouds ("Cloud Cover", Range(0,1)) = .52
         _Aurora ("Aurora", Range(0,1)) = .38
+        _Night ("Night Mode", Range(0,1)) = 0
+        _Stars ("Stars", Range(0,1)) = 0
     }
     SubShader
     {
@@ -24,7 +26,7 @@ Shader "BigBattle/DaySkybox"
             #pragma target 3.0
             #include "UnityCG.cginc"
             fixed4 _Zenith,_Mid,_Horizon,_Ground,_SunColor; float4 _SunDir;
-            half _Exposure,_Clouds,_Aurora;
+            half _Exposure,_Clouds,_Aurora,_Night,_Stars;
             struct a { float4 vertex:POSITION; };
             struct v { float4 pos:SV_POSITION; float3 dir:TEXCOORD0; };
             v vert(a i){ v o; o.pos=UnityObjectToClipPos(i.vertex); o.dir=i.vertex.xyz; return o; }
@@ -39,6 +41,49 @@ Shader "BigBattle/DaySkybox"
             {
                 float3 d=normalize(i.dir);
                 float y=d.y;
+                if(_Night>.5f)
+                {
+                    // Moonlit night sky: deep indigo gradient, stars, big moon with mottled maria and thin clouds.
+                    half3 nsky=lerp(_Horizon.rgb,_Mid.rgb,smoothstep(0.f,.34f,y));
+                    nsky=lerp(nsky,_Zenith.rgb,smoothstep(.30f,.92f,y));
+                    half3 nbelow=lerp(_Horizon.rgb,_Ground.rgb,smoothstep(0.f,-.30f,y));
+                    half3 ncol=y>0?nsky:nbelow;
+                    float3 moon=normalize(_SunDir.xyz);
+                    float sdot=saturate(dot(d,moon));
+                    ncol+=_SunColor.rgb*pow(sdot,10.f)*.10f;
+                    ncol+=_SunColor.rgb*pow(sdot,120.f)*.26f;
+                    ncol+=_SunColor.rgb*pow(sdot,1200.f)*.55f;
+                    float disc=smoothstep(.99935f,.99972f,sdot);
+                    if(y>-.02f)
+                    {
+                        float2 mp=d.xz*260.f;
+                        float mott=.80f+.20f*fbm(mp*1.7f+3.1f);
+                        ncol+=_SunColor.rgb*disc*3.0f*mott;
+                    }
+                    if(y>.02f&&_Stars>.01f)
+                    {
+                        float2 sp=d.xz/max(d.y+.32f,.12f)*95.f;
+                        float2 cell=floor(sp);
+                        float h=h21(cell);
+                        float star=step(.9925f,h);
+                        float tw=.62f+.38f*sin(_Time.y*(1.3f+h*5.f)+h*40.f);
+                        float d2=length(frac(sp)-.5f);
+                        star*=smoothstep(.42f,.05f,d2);
+                        half3 sc=lerp(half3(.75f,.85f,1.f),half3(1.f,.95f,.82f),frac(h*17.f));
+                        ncol+=sc*star*tw*_Stars*2.4f*smoothstep(.02f,.16f,y);
+                    }
+                    if(y>.015f)
+                    {
+                        float2 cp=d.xz/max(d.y+.16f,.08f)*1.35f;
+                        float warp=fbm(cp*.6f+float2(_Time.y*.006f,3.2f));
+                        float c=fbm(cp*1.45f+float2(warp*1.2f+_Time.y*.004f,0.f));
+                        float cover=smoothstep(.52f-.30f*_Clouds,.80f-.16f*_Clouds,c)*smoothstep(.015f,.14f,y);
+                        half3 cloudCol=lerp(half3(.09f,.12f,.21f),half3(.30f,.36f,.52f),saturate(c*1.15f));
+                        cloudCol+=_SunColor.rgb*pow(sdot,6.f)*.30f;
+                        ncol=lerp(ncol,cloudCol,cover*.70f);
+                    }
+                    return fixed4(ncol*_Exposure,1);
+                }
                 float3 sky=lerp(_Horizon.rgb,_Mid.rgb,smoothstep(0.f,.32f,y));
                 sky=lerp(sky,_Zenith.rgb,smoothstep(.28f,.92f,y));
                 // Below-horizon haze and distant ice sheet.

@@ -903,13 +903,25 @@ namespace BigBattle
             item.Go=new GameObject("SupplyDrop_"+type);item.T=item.Go.transform;item.T.SetParent(TransientRoot,false);item.T.position=new Vector3(p.x,5.5f,p.z);
             Color c=Roguelike.PickupColors[(int)type];
             var crateMat=PbrArt.Pbr(Color.Lerp(c,new Color(.2f,.22f,.25f),.55f),.55f,.55f,0,0,.6f,c,5f,.15f,.15f);
-            var crate=new GameObject("Crate");crate.transform.SetParent(item.T,false);
-            var mf=crate.AddComponent<MeshFilter>();mf.sharedMesh=PbrArt.RoundBox(new Vector3(.8f,.55f,.8f),.08f,3);
-            var mr=crate.AddComponent<MeshRenderer>();mr.sharedMaterial=crateMat;
-            crate.transform.localRotation=Quaternion.Euler(0,45,0);
+            var cratePrefab=GardenArt.Prefab("SupplyCrate");
+            if(cratePrefab!=null)
+            {
+                var crateModel=UnityEngine.Object.Instantiate(cratePrefab,item.T);
+                crateModel.name="Crate";
+                crateModel.transform.localPosition=new Vector3(0f,-.52f,0f);
+                crateModel.transform.localRotation=Quaternion.Euler(0,45,0);
+                crateModel.transform.localScale=Vector3.one*.62f;
+            }
+            else
+            {
+                var crate=new GameObject("Crate");crate.transform.SetParent(item.T,false);
+                var mf=crate.AddComponent<MeshFilter>();mf.sharedMesh=PbrArt.RoundBox(new Vector3(.8f,.55f,.8f),.08f,3);
+                var mr=crate.AddComponent<MeshRenderer>();mr.sharedMaterial=crateMat;
+                crate.transform.localRotation=Quaternion.Euler(0,45,0);
+            }
             var band=new GameObject("Band");band.transform.SetParent(item.T,false);
             var bmf=band.AddComponent<MeshFilter>();bmf.sharedMesh=PbrArt.RoundBox(new Vector3(.86f,.12f,.86f),.04f,2);
-            var bmr=band.AddComponent<MeshRenderer>();bmr.sharedMaterial=PbrArt.FxTex("pickupband_"+type,null,c,2.4f);bmr.shadowCastingMode=ShadowCastingMode.Off;band.transform.localRotation=Quaternion.Euler(0,45,0);
+            var bmr=band.AddComponent<MeshRenderer>();bmr.sharedMaterial=PbrArt.FxTex("pickupband_"+type,null,c,2.4f);bmr.shadowCastingMode=ShadowCastingMode.Off;band.transform.localRotation=Quaternion.Euler(0,45,0);band.transform.localScale=new Vector3(1.12f,.55f,1.12f);
             for(int k=0;k<2;k++)
             {
                 var beam=new GameObject("Beacon");beam.transform.SetParent(item.T,false);beam.transform.localRotation=Quaternion.Euler(0,k*90f,0);

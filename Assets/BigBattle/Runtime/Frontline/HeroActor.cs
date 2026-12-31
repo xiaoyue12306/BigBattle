@@ -39,7 +39,7 @@ namespace BigBattle
         public bool Reloading;float ReloadStart,ReloadEnd;
         public float NextFireAt,SpreadHeat,Energy=100f,EnergyRegenAt,NextBeamTick,NextBeamSfx;
         public float RecoilVisual;
-        HeroActor BeamTarget;LineRenderer BeamLine;Color BeamColor=new Color(.25f,1f,.85f);
+        LineRenderer BeamLine;Color BeamColor=new Color(.25f,1f,.85f);
         // Abilities.
         public float Cooldown1ReadyAt,Cooldown2ReadyAt;
         public float UltimateCharge;
@@ -154,7 +154,7 @@ namespace BigBattle
             Cooldown1ReadyAt=0;Cooldown2ReadyAt=0;
             if(!IsBoss){UltimateCharge=0f;UltActive=false;}
             UnyieldingUsed=false;rageUntil=0;hasteUntil=0;killerUntil=0;ammoRegenAcc=0;
-            BeamTarget=null;if(BeamLine!=null)BeamLine.gameObject.SetActive(false);
+            if(BeamLine!=null)BeamLine.gameObject.SetActive(false);
             Rig.ResetDeath();Rig.SetVisible(true);
             Rig.Root.position=new Vector3(pos.x,0f,pos.z);BodyYaw=AimYaw;Rig.Root.rotation=Quaternion.Euler(0,BodyYaw,0);
             Rig.Animate(0.001f,0,true,AimPitch,0,0,0,0,false,0,false,0,false);
@@ -743,7 +743,7 @@ namespace BigBattle
         }
         void TickBoss(HeroCommand cmd,float dt)
         {
-            bool stunned=false;CurrentCmd=cmd;
+            CurrentCmd=cmd;
             if(Overshield>0f&&Now>OvershieldUntil)Overshield=Mathf.Max(0,Overshield-40f*dt);
             RecoilVisual=Mathf.Max(0,RecoilVisual-dt*7f);
             Vector3 moveDir=FollowCameraMath.MoveToWorld3(cmd.Move,AimYaw);

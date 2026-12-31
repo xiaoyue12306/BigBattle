@@ -1,3 +1,36 @@
+# v1.1.0 validation record — JADE TERRACE garden arena (Blender-authored visual overhaul)
+
+2026-12-31 (Asia/Shanghai), Tuanjie 1.9.3 / editor 2022.3.62t11, Windows x64 / Direct3D 11 / NVIDIA GeForce RTX 4060 Ti. Gameplay rules, collision layout (bounds, spawns, 18 symmetric obstacles, ray planes) and all 221 source checks / 238 smoke checks are unchanged from v1.0.x; this release replaces every arena visual and the weather/sky/ground presentation with an original moonlit Chinese garden tower courtyard.
+
+## Blender authoring (local tools, not committed)
+
+- 15 original garden props modelled procedurally in Blender 5.2.2 LTS through the Blender MCP addon (`mcp-for-blender` 2.7.1), joined to single meshes, Smart-UV unwrapped and baked with Cycles CPU (BaseColor / colour-only Emission / tangent Normal with boosted procedural bump / packed MaskMap R-metal G-AO A-smoothness). 2048² maps for `PagodaTower, Pavilion, MoonGate, PaifangGate, PalaceWall, GardenWallLong, GardenWallShort`; 1024² for the other 8. Blender source `.blend`, bake scripts and previews stay local under gitignored `Artifacts/BlenderDemo/`.
+- Tri counts after Unity import (`Artifacts/garden-import.log`): PagodaTower 38,408; Pavilion 17,924; KoiBridge 13,320; PaifangGate 6,836; MoonGate 5,376; GardenWallLong 5,116; PalaceWall 4,672; GardenWallShort 4,492; StoneLantern 3,520; ScholarRock 3,952; GiftCrates 2,804; BambooCluster 2,760; KarstPeak 2,268; LanternPost 1,796; StoneBalustrade 5,152.
+- Blender 5.2 quirk handled: AO bake is multiplied by world colour, so AO is baked under a temporary white world with the prop isolated; FBX exports use `bake_space_transform=True` + triangulation so Unity imports Y-up meshes with identity root rotation, base at y=0.
+
+## Unity import, shaders and runtime integration
+
+- `Assets/BigBattle/Resources/Garden/<Name>/`: FBX + 4 baked PNGs + Standard `.mat` (`_NORMALMAP`, `_EMISSION` ×1.5, `_METALLICGLOSSMAP`, `_OcclusionMap` sharing the MaskMap) + `.prefab` for all 15 props, plus `SupplyCrate/SupplyCrate.prefab` (BB-07 crate reused for supply drops). `GardenAssetImporter.Setup`: 16 `GARDEN_IMPORT_OK` lines; fresh-session `Verify`: 16 OK / 0 fail / 15 props + SupplyCrate (`Artifacts/garden-verify.log`).
+- `DaySkybox.shader`: `_Night`/`_Stars` night branch (indigo gradient, mottled moon disc + halo, twinkling stars, moonlit clouds); day path unchanged. `RealisticGround.shader`: `_Garden` branch (bluestone slabs with moss joints, lotus medallion pad with gold rings, koi pond ring with lily pads, timber boardwalks); snow path unchanged. Shader count stays 11 (Always Included list untouched).
+- `PbrArt`: `GardenGroundMat()`, night reflection cubemap variant. `GardenArt`: `Resources.Load` cache, `Spawn/SpawnAt/Fit` (covers fitted onto the existing collision footprints). `ArcticStationMap`: collision/ray code untouched; visuals now instantiate garden props (cover, perimeter walls, paifang gates, pagoda/pavilion/moon-gate/karst/bamboo/lanterns), moon key light + lantern fill, moon-pearl point centrepiece, petals + fireflies. `ControlMatch`: supply drops instantiate the BB-07 crate prefab. HUD version label updated to v1.1.0.
+- Editor preview renders (`GardenAssetImporter.Preview`, 5 views) and the 11 smoke screenshots were inspected: hero-select view frames the lotus pad, lit south gate, paifang and pagoda; overview/lane/centre views show walls, lanterns, balustrades, pond ring, karst skyline and night sky; gameplay shots confirm readable night lighting (all 11 render checks passed mean/std thresholds) and both playable splits render the garden correctly.
+
+## Build, smoke, showcase and packaging (v1.1.0)
+
+- **CheckSource**: Runtime, Editor-conditional Runtime and Editor compile; pure-logic checks **221 passed / 0 failed**. Cleaned four pre-existing unused-variable compiler warnings in `FrontlineChecks.cs` / `HeroActor.cs` that a full recompile surfaced.
+- **Editor build** (`ProjectBuilder.Version="1.1.0"`): **Succeeded / 0 errors / 0 warnings / 294,048,060 bytes** (growth from 15 prop texture sets + meshes).
+- **Standalone smoke**: **238 passed / 0 failed / 0 runtime errors or exceptions**, UTC 2026-12-31T11:56:25Z, 11 screenshots, zero missing-garden warnings in `Artifacts/player-smoke.log`. Report: [Validation/smoke-report-v1100.json](Validation/smoke-report-v1100.json).
+- **Showcase capture**: `--frontline-preview` → **148 frames + 7 stills**, 0 errors; `Tools/MakeFrontlineGif.py` (retargeted to v1100) → `Docs/Images/frontline-v1100.gif` **13,672,768 bytes / 148 frames / 640×360 / 10 fps**, SHA-256 starts `eeda3767ce3f45db` + 10 documentation stills. Record: [Validation/frontline-preview-v1100.json](Validation/frontline-preview-v1100.json).
+- **Package** (`python Tools/PackageWindows.py --version 1.1.0`): `Builds/BigBattle-v1.1.0-Windows.zip`, **80,368,097 bytes / 137 entries**, CRC PASS; record [Validation/build-v110.json](Validation/build-v110.json); zipSHA256 `c83d2d5d99aad17fe9d68c1167a2b19e8bc7b5dbf1560cff397e7bd488820417`, runtimeAssemblySHA256 `8874b9956e32061f26905dcbbb10cf9f3e5860deafbd5a5b1d184ca5b19f43af`.
+
+## Known limits (v1.1.0)
+
+- JADE TERRACE is an **original** design (moonlit Chinese garden tower courtyard) built from original Blender props — it is not a copy or port of any existing game's map geometry.
+- Map data grows to ~294 MB of player data because several props use 2048² BaseColor/Normal/Emission/MaskMap sets; backdrop props (pagoda, pavilion, karst, bridge, bamboo) carry no colliders/LODs (arena collision remains the unchanged `Obstacle` AABB list). Blender `.blend` files and bake scripts are local-only under gitignored `Artifacts/BlenderDemo/`.
+- Physical controller / dual-keyboard / TV-performance checks remain pending as in v1.0; showcase and fast-forward smoke are AI-driven diagnostic captures.
+
+---
+
 # v1.0.1 validation record — BB-07 supply crate Unity import
 
 2026-12-31 (Asia/Shanghai), Tuanjie 1.9.3 / editor 2022.3.62t11, Windows x64 / Direct3D 11 / NVIDIA GeForce RTX 4060 Ti. This update is asset-only: the runtime scene and all gameplay code are unchanged from v1.0.0.

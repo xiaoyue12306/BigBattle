@@ -117,7 +117,7 @@ namespace BigBattle
             if(tex==null){Check("screenshot "+name,false,"null texture");yield break;}
             shots.Add(name);
             File.WriteAllBytes(Path.Combine(outDir,"shots",name+".png"),tex.EncodeToPNG());
-            float sum=0,sum2=0;int count=0;float min=.0f,max=1f;int step=Mathf.Max(1,tex.width/80);
+            float sum=0,sum2=0;int count=0;int step=Mathf.Max(1,tex.width/80);
             for(int y=0;y<tex.height;y+=step)for(int x=0;x<tex.width;x+=step)
             {
                 Color c=tex.GetPixel(x,y);float l=c.r*.2126f+c.g*.7152f+c.b*.0722f;sum+=l;sum2+=l*l;count++;

@@ -29,7 +29,7 @@ namespace BigBattle
             foreach(var kv in materials)if(kv.Value!=null)UnityEngine.Object.Destroy(kv.Value);materials.Clear();
             foreach(var kv in meshes)if(kv.Value!=null)UnityEngine.Object.Destroy(kv.Value);meshes.Clear();
             foreach(var o in owned)if(o!=null)UnityEngine.Object.Destroy(o);owned.Clear();
-            if(reflectionCube!=null)UnityEngine.Object.Destroy(reflectionCube);reflectionCube=null;
+            if(reflectionCube!=null)UnityEngine.Object.Destroy(reflectionCube);reflectionCube=null;reflectionMode=-1;
         }
         static void Track(UnityEngine.Object o){if(o!=null&&!owned.Contains(o))owned.Add(o);}
         public static void DestroyOwned(UnityEngine.Object o){if(o==null)return;owned.Remove(o);UnityEngine.Object.Destroy(o);}
@@ -67,6 +67,24 @@ namespace BigBattle
             m=new Material(groundShader);m.SetColor("_BaseColor",new Color(.34f,.37f,.41f));m.SetColor("_BaseColor2",new Color(.21f,.24f,.28f));
             m.SetColor("_SnowColor",new Color(.74f,.8f,.9f));m.SetFloat("_SnowAmount",snow);m.SetColor("_LineColor",new Color(.96f,.62f,.1f));m.SetColor("_AccentColor",new Color(.86f,.9f,.95f));
             m.SetFloat("_Metallic",.16f);m.SetFloat("_Glossiness",.44f);m.SetVector("_SnowSize",new Vector4(22f,34f,0,0));
+            materials[key]=m;Track(m);return m;
+        }
+        // JADE TERRACE night courtyard: bluestone slabs, lotus medallion pad, koi pond ring, boardwalks.
+        public static Material GardenGroundMat()
+        {
+            EnsureShaders();
+            const string key="ground|garden";
+            if(materials.TryGetValue(key,out var m)&&m!=null)return m;
+            m=new Material(groundShader);
+            m.SetFloat("_Garden",1f);
+            m.SetColor("_BaseColor",new Color(.26f,.29f,.32f));
+            m.SetColor("_BaseColor2",new Color(.17f,.20f,.235f));
+            m.SetColor("_MossColor",new Color(.035f,.062f,.030f));
+            m.SetColor("_WaterColor",new Color(.012f,.035f,.050f));
+            m.SetColor("_SnowColor",new Color(.5f,.52f,.5f));m.SetFloat("_SnowAmount",0f);
+            m.SetColor("_LineColor",new Color(.74f,.54f,.17f));m.SetColor("_AccentColor",new Color(.52f,.54f,.50f));
+            m.SetFloat("_Metallic",.12f);m.SetFloat("_Glossiness",.5f);
+            m.SetVector("_SnowSize",new Vector4(22f,34f,0,0));
             materials[key]=m;Track(m);return m;
         }
         public static Material Holo(Color color,float alpha=1.05f)
@@ -334,13 +352,19 @@ namespace BigBattle
         public static Mesh Quad(float w,float h)=>Panel(w,h,0,1,1);
 
         // ---- Environment reflection cubemap ----
-        public static void ApplySkyReflection(float sunUp=.52f)
+        static int reflectionMode=-1;
+        public static void ApplySkyReflection(float sunUp=.52f){ApplySkyReflection(sunUp,false);}
+        public static void ApplySkyReflection(float sunUp,bool night)
         {
-            if(reflectionCube==null)
+            int want=night?1:0;
+            if(reflectionCube==null||reflectionMode!=want)
             {
+                if(reflectionCube!=null){UnityEngine.Object.Destroy(reflectionCube);reflectionCube=null;}
                 const int size=48;
                 reflectionCube=new Cubemap(size,TextureFormat.RGBA32,true);
-                Color zenith=new Color(.08f,.22f,.56f),mid=new Color(.26f,.46f,.82f),horizon=new Color(.64f,.78f,.94f),ground=new Color(.54f,.64f,.8f);
+                Color zenith,mid,horizon,ground,glowCol;
+                if(night){zenith=new Color(.012f,.020f,.060f);mid=new Color(.032f,.052f,.12f);horizon=new Color(.10f,.13f,.22f);ground=new Color(.035f,.038f,.05f);glowCol=new Color(.84f,.92f,1f);}
+                else{zenith=new Color(.08f,.22f,.56f);mid=new Color(.26f,.46f,.82f);horizon=new Color(.64f,.78f,.94f);ground=new Color(.54f,.64f,.8f);glowCol=new Color(1f,.86f,.66f);}
                 Vector3 sun=new Vector3(.45f,sunUp,.55f).normalized;
                 for(int face=0;face<6;face++)
                 {
@@ -362,12 +386,19 @@ namespace BigBattle
                         if(d.y>=0){c=Color.Lerp(horizon,mid,Mathf.SmoothStep(0,.4f,d.y));c=Color.Lerp(c,zenith,Mathf.SmoothStep(.25f,1f,d.y));}
                         else c=Color.Lerp(horizon,ground,Mathf.Clamp01(-d.y*3f));
                         float s=Mathf.Clamp01(Vector3.Dot(d,sun));
-                        c+=new Color(1f,.86f,.66f)*(Mathf.Pow(s,8f)*.22f+Mathf.Pow(s,120f)*.55f);
+                        if(night)
+                        {
+                            c+=glowCol*(Mathf.Pow(s,10f)*.10f+Mathf.Pow(s,120f)*.42f);
+                            // warm lantern glow near the horizon
+                            c+=new Color(.30f,.17f,.06f)*Mathf.Pow(1f-Mathf.Abs(d.y),6f)*.35f;
+                        }
+                        else c+=glowCol*(Mathf.Pow(s,8f)*.22f+Mathf.Pow(s,120f)*.55f);
                         c.a=1f;cols[y*size+x]=c;
                     }
                     reflectionCube.SetPixels(cols,(CubemapFace)face);
                 }
                 reflectionCube.Apply(true);
+                reflectionMode=want;
             }
             RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;
             RenderSettings.customReflectionTexture=reflectionCube;

@@ -86,7 +86,7 @@ namespace BigBattle
         void OnDestroy()
         {
             if(Match!=null){Match.Dispose();Match=null;}
-            FrontlineVfx.Clear();PbrArt.Reset();
+            FrontlineVfx.Clear();PbrArt.Reset();GardenArt.Reset();
             if(Instance==this)Instance=null;
         }
         void EnsureCam2()

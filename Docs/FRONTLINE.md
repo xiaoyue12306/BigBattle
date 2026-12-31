@@ -1,4 +1,4 @@
-# ZERO FRONTLINE — 规则、英雄、强化与实现手册（v1.0.1）
+# ZERO FRONTLINE — 规则、英雄、强化与实现手册（v1.1.0）
 
 本文件是 **BIGBATTLE: ZERO FRONTLINE（零度前线 · 冰渊行动）** 的完整规则与交接说明。所有内容为原创设计；没有使用任何《守望先锋》《永劫无间》《英雄联盟》的模型、贴图、音频或商标素材。
 
@@ -143,8 +143,9 @@
 | `Runtime/Frontline/HeroBot.cs` | 真实 `HeroCommand` 驱动 AI：目标选择与反应延迟、角色定位/交战距离、绕点/卡住脱困、辅助治疗目标选择、技能/终极决策、首领炮击与走位 |
 | `Runtime/Frontline/ControlMatch.cs` | 对局管理：出场名单与出生、逐帧 tick、友军分离、魂灯与重生、弹道/追踪/火箭/纳米罐更新、屏障碰撞与生命周期、治疗区、空投、暗域墙与扣血、占点计分、回合结束、击杀播报/命中标记/公告/镜头震动回调、天气点状态 |
 | `Runtime/Frontline/HeroRig.cs` | 程序化英雄/首领硬表面建模（约 40–60 件）、层级骨架、待机/行走/瞄准/后坐/装填/施法/冲刺/受击/死亡倒地程序动画、披风/围巾/光环/能量球浮动 |
-| `Runtime/Frontline/PbrArt.cs` | 共享 PBR 材质与程序网格缓存（圆角盒/椭球/圆柱/圆锥/圆环/面板/地面）、反射立方体贴图、天气/粒子/特效材质、显式资源所有权与清理 |
-| `Runtime/Frontline/ArcticStationMap.cs` | 原创雪地研究站建造（灯光、天空、雪地、山脉、围墙/闸门、18 对称掩体、反应堆、出生点、后台建筑、天气、规则氛围调整）、移动碰撞/射线/视线查询、静态合批 |
+| `Runtime/Frontline/PbrArt.cs` | 共享 PBR 材质与程序网格缓存（圆角盒/椭球/圆柱/圆锥/圆环/面板/地面）、庭院地面材质 `GardenGroundMat`、昼夜反射立方体贴图、天气/粒子/特效材质、显式资源所有权与清理 |
+| `Runtime/Frontline/ArcticStationMap.cs` | 玉霄庭院 JADE TERRACE 竞技场：Blender 庭院道具实例化（18 个对称掩体按碰撞盒贴合、粉墙/牌坊/宝塔/亭/月洞门/石桥/峰林/竹丛/灯柱）、月光/灯笼补光与夜景天空、夜明珠金环、出生点与全息闸门、花瓣与萤火虫、规则氛围调整；移动碰撞/射线/视线查询与 v1.0 完全一致 |
+| `Runtime/Frontline/GardenArt.cs` | 庭院 Prefab 加载缓存（`Resources/Garden/<Name>/<Name>`）、实例化与碰撞盒贴合（`Fit`：支持旋转 90° 与非均匀缩放）、清理 |
 | `Runtime/Frontline/FrontlineVfx.cs` | 有界瞬时特效：曳光、持续光束、闪光/光球、地面扩散环、粒子爆发、爆炸、连锁闪电、治疗脉冲、斩击、拾取爆发、残影（克隆网格 + 共享幽灵材质）、伤害火花；`VfxRunner` 按缩放时间驱动 |
 | `Runtime/Frontline/FrontlineSound.cs` | 运行时 PCM 合成音效库与 AudioSource 池 |
 | `Runtime/Frontline/HeroCamera.cs` | 第三人称越肩镜头、分屏视口、FOV/后坐力/震动、地图碰撞避让、瞄准辅助、英雄选择展台机位 |
@@ -153,19 +154,20 @@
 | `Runtime/UI/UiKit.cs` + `FrontlineHud.cs` | IMGUI 工具库与全部界面：英雄选择、分屏 HUD、世界标记、雷达、目标条、名单、击杀播报、准星、阵亡卡、倒计时、回合结算、暂停、选牌、结算 |
 | `Runtime/Diagnostics/FrontlineChecks*.cs` | `--smoke-test` 引擎验收：238 项检查 + 11 张截图 + report.json |
 | `Runtime/Diagnostics/FrontlinePreview.cs` | `--frontline-preview` 实时展示捕获：148 帧 + 7 张静帧 |
-| `Editor/ProjectBuilder.cs` | 版本 1.0.1、播放器设置、自定义着色器 Always Included、重建场景与 Windows x64 构建、Artifacts/build-result.txt（首行结果） |
+| `Editor/ProjectBuilder.cs` | 版本 1.1.0、播放器设置、自定义着色器 Always Included、重建场景与 Windows x64 构建、Artifacts/build-result.txt（首行结果） |
 | `Editor/SupplyCrateImporter.cs` + `Assets/BigBattle/Models/SupplyCrate/` | Blender 原创 BB-07 空投补给箱的 Unity 导入：贴图/模型导入器设置、Standard 材质、Prefab、落盘校验与预览渲染（菜单 Tools/BigBattle） |
+| `Editor/GardenAssetImporter.cs` + `Assets/BigBattle/Resources/Garden/` | Blender 庭院道具包（15 件）的 Unity 导入：贴图/模型导入器设置、Standard 材质（BaseColor/Normal/Emission×1.5/MaskMap）、Prefab、落盘校验（`Verify`）与 5 视角编辑器预览渲染（`Preview`，Artifacts/GardenPreview）；菜单 Tools/BigBattle/Garden Assets |
 | `Tools/CheckSource.ps1` + `Tools/Checks/SourceChecks.cs` | 离线编译 Runtime（普通 / UNITY_EDITOR）+ Editor，并运行 221 项纯逻辑检查 |
 | `Tools/Build.ps1` / `Tools/Smoke.ps1` / `Tools/PackageWindows.py` / `Tools/MakeFrontlineGif.py` | 构建、独立验收、打包校验、GIF/文档图生成 |
 
 ## 10. 场景与美术参数
 
-- **FROSTLINE STATION**：48×74 米混凝土地面（`RealisticGround`：4 米板块接缝、积雪边缘与斑块、冰面反光、中心 7 米圆盘与刻度、黄黑导向标线），外围 420 米雪原与 16 座雪顶低多边形山峰、近景冰崖与冰晶；四周 3.6–4.4 米围墙带橙色条纹、灯带、管线、灯柱与雪帽；南北队出生闸门（全息能量门 + 队伍色灯柱 + 5 个出生环 + 终端）；中央悬浮反应堆（内核光球 + 3 层旋转外环 + 光柱 + 地面按阵营变色的核心环/光环）。
-- **掩体布局**（180° 中心对称，全部进入碰撞与射线系统）：2 组横向/纵向集装箱、4 个控制点外围低路障、2 座发电机塔、2 组货箱、2 道出生侧矮墙、4 座冰岩 = 18 个掩体；另有点位角柱、边缘箱桶等装饰。`StaticBatchingUtility.Combine` 合并静态场景，动态物体（反应堆转子、核心环、闸门、天气、掩体特效外的角色）不参与。
-- **PBR 材质**：`RealisticPbr` 使用内置 Standard 光照的 GGX + 反射探针（自定义运行时立方体贴图约 48px/面，从程序天空与太阳生成），并叠加三频噪声色差、竖向拉丝、污渍磨损、法线朝上表面积雪、可选黄黑警示条纹和呼吸式 HDR 自发光；`RealisticGround` 专用程序地面；`HoloShield` 为六边形网格 + 扫描线 + 边缘 Fresnel + 受击闪白（屏障/能量门/暗域墙复用，但暗域用圆柱网格）。材质与网格按参数缓存于 `PbrArt`，生命周期内复用，退出/销毁时统一释放。
-- **天气**：191→160/秒（暴风雪 460、终局 250）细小雪花（`SpriteAlpha` + CC0 `circle_02` 贴图）+ 低空雪雾（`smoke_04` 贴图），随规则改变雾密度、太阳强度/色温、环境取暖冷调与降雪量。
+- **玉霄庭院 JADE TERRACE（v1.1.0，原创中式夜景庭院塔楼）**：48×74 米庭院地面（`RealisticGround` 庭院分支：0.92 米错缝青石板与苔缝、莲花纹中心台 + 金线环与四向金饰、r 8.8–11.6 米锦鲤池环（水面高光 + 荷叶）、x≈±10 米木栈道）；围墙为 9×2 段粉墙黛瓦（`GardenWallLong/Short`：石基、白灰墙、朱漆柱梁、花格暖窗、黛瓦屋脊与黄铜脊饰），侧墙内侧 10 根垂灯柱、接缝石扶壁；南北两端 `PaifangGate` 牌坊 + 6.4×4.0 米全息出生闸门；南侧天际线为 26.4 米六层八角 `PagodaTower`（暖窗、挑檐、鎏金塔刹）+ 两座 `MoonGate` 月洞门 + 粉墙；东北/西北两座 `Pavilion` 六角双檐亭（檐角垂灯、中心红灯笼），东侧 22×18 米荷塘与 10.3 米 `KoiBridge` 石拱桥；外圈 16 丛 `BambooCluster`、8 根 `LanternPost`、12 座 38–55 米 `KarstPeak` 桂林峰林；空中漫天星辰、明月、夜云（`DaySkybox` 夜景分支）。
+- **掩体布局**（180° 中心对称，全部进入碰撞与射线系统；碰撞数据与 v1.0 完全一致，仅外观换成 Blender 道具）：4 面 `PalaceWall` 宫墙照壁、8 段 `StoneBalustrade` 汉白玉栏板、2 座 3.37 米 `StoneLantern` 石灯笼塔、2 组 `GiftCrates` 朱漆贡箱堆、4 座 `ScholarRock` 太湖石假山 = 18 个掩体；另有 4 座发光石莲灯柱标记 8.5 米半径、2 座朱漆补给出货台、中央 6.3 米石座与悬浮「夜明珠」金环（原反应堆位置，动态环/点环/光柱逻辑不变）。
+- **PBR 材质**：`RealisticPbr` 使用内置 Standard 光照的 GGX + 反射探针（自定义运行时立方体贴图约 48px/面，从程序天空与太阳生成），并叠加三频噪声色差、竖向拉丝、污渍磨损、法线朝上表面积雪、可选黄黑警示条纹和呼吸式 HDR 自发光；`RealisticGround` 专用程序地面；`HoloShield` 为六边形网格 + 扫描线 + 边缘 Fresnel + 受击闪白（屏障/能量门/暗域墙复用，但暗域用圆柱网格）。材质与网格按参数缓存于 `PbrArt`，生命周期内复用，退出/销毁时统一释放。 庭院模式另用 `RealisticGround` `_Garden` 分支与 `PbrArt.GardenGroundMat()`；夜景反射立方体贴图为深靛蓝天空 + 月光高光 + 暖色地平线灯笼光晕。
+- **天气**：飘落花瓣（SpriteAlpha + CC0 `circle_02`，90/秒；暴风雪规则 340/秒、终局 170/秒）+ 萤火虫（FxAdditive 暖金光点，约 15/秒游走闪烁）；随规则改变雾密度/颜色、月光强度/色温、补光与花瓣量。
 - **英雄模型**：Falcon（白/钴蓝、喷气背包双推进器、后掠盔冠、半披风、脉冲步枪）；Bulwark（橙/钢灰、厚重肩甲、胸口反应堆圆环、双排气管背包、MK-IV 三管等离子机炮）；Lumen（白/青绿、头后发光双环、医疗背包 + 悬浮生物球 + 双罐、白大褂尾摆、发射器环炮）；Vesper（石墨/紫、连帽盔 + 青色刃形面罩、呼吸滤罐、后背刀鞘、长围巾、双臂青色刃鳍、双联脉冲弩）；Warden（1.58 倍骨架 + 深蓝钢甲、冰晶冠/肩晶/背晶、发光核心、巨型双联冰炮）。所有配色来自角色定义或 Boss 专用材质。
-- **Blender 原创资产（v1.0.1）**：`Assets/BigBattle/Models/SupplyCrate/BB_SupplyCrate.prefab` 为 Blender 5.2 建模、Cycles 烘焙 2048 贴图（BaseColor / Normal / Emission / MaskMap）的 BB-07 空投补给箱（单网格 8823 顶点 / 9116 三角面，Y 朝上、底面在 y=0，Standard 材质 + `BB_SupplyCrate.mat`）；同一目录含 FBX 与四张 PNG 及全部 `.meta`。可通过菜单 Tools/BigBattle 的 Import / Verify 重新生成并校验。当前版本仅作为可复用资产入库，运行时空投补给仍使用程序化视觉。
+- **Blender 原创资产（v1.1.0）**：`Assets/BigBattle/Resources/Garden/<Name>/` 内置 15 件 Blender 5.2 建模、Cycles 烘焙贴图（2048 用于 `PagodaTower/Pavilion/MoonGate/PaifangGate/PalaceWall/GardenWallLong/GardenWallShort`，其余 1024；BaseColor / 切线 Normal / Emission / MaskMap）道具：FBX + 4 张 PNG + Standard 材质 + Prefab（Y 轴朝上、底面 y=0、根节点无旋转），由 `GardenAssetImporter` 重建校验、`GardenArt` 运行时加载；空投补给使用 `Resources/Garden/SupplyCrate/SupplyCrate.prefab`（BB-07 补给箱，类型色光带 + 光柱保留）。`Assets/BigBattle/Models/SupplyCrate/` 保留 BB-07 源资产与 `SupplyCrateImporter`。菜单 Tools/BigBattle 提供 Import / Verify / Preview；Blender 源文件与烘焙脚本留在 gitignored `Artifacts/BlenderDemo/`。
 
 ## 11. 验证、性能与限制
 

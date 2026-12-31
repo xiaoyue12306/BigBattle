@@ -1,0 +1,14 @@
+{
+  "version": "1.1.0",
+  "target": "Windows x64 / Tuanjie 1.9.3",
+  "buildBytes": 294048060,
+  "buildErrors": 0,
+  "buildWarnings": 0,
+  "zipBytes": 80368097,
+  "zipEntries": 137,
+  "zipSHA256": "c83d2d5d99aad17fe9d68c1167a2b19e8bc7b5dbf1560cff397e7bd488820417",
+  "exeSHA256": "2b0b27140664ec090e1bca4bea283311b09210f401190d1e8ddfab8bbf462123",
+  "runtimeAssemblySHA256": "8874b9956e32061f26905dcbbb10cf9f3e5860deafbd5a5b1d184ca5b19f43af",
+  "timelineAssemblySHA256": "86929f1bbd990d940af7fc816dd8ab1a1f5ce2c0bc8d19ae991d3b2e4b73b6a0",
+  "zipCRC": "PASS"
+}

@@ -576,3 +576,29 @@
 - 补给箱目前是已导入的可复用 Prefab / 资产，**尚未被运行时场景引用**：`ControlMatch` 的空投补给仍使用程序化视觉；本版本构建体积与 v1.0.0 相同（zip 体积仅差 2 字节，来自压缩元数据）。
 - 未制作 LOD、碰撞体（后续可加 BoxCollider 近似）或二级 UV；材质仅适配内置 Standard 管线 + Linear 色彩空间；Blender 源文件与烘焙脚本留在 gitignored 的 `Artifacts/BlenderDemo/`，仓库以 FBX + 烘焙贴图为准。
 - 下一步：可把 `BB_SupplyCrate.prefab` 接入 `ControlMatch` 的空投舱 / 补给箱视觉（替换或叠加程序化模型），或继续用 Blender MCP 产出更多原创道具、掩体与武器资产。
+
+## 2026-12-31 — v1.1.0 玉霄庭院 JADE TERRACE：Blender 建模驱动的原创中式夜景庭院塔楼地图视觉质变
+
+### 范围与方向
+
+- 按用户要求「用 Blender 建模给游戏质的升级、做出中式塔楼庭院夜景地图（氛围参考漓江塔庭院）」：遵守 AGENTS.md 原创资产原则，**不复制任何既有游戏关卡几何**，而是用 Blender 5.2（MCP 驱动）全新制作 15 件原创中式庭院道具，配合夜景天空/地面着色器与月光-灯笼布光，把整张竞技场从极地研究站焕新为月夜塔楼庭院 **玉霄庭院 JADE TERRACE**；同时保持全部玩法规则、碰撞布局（边界、出生点、18 个 180° 对称掩体、射线平面）与英雄选择流程完全不变，221 项源码检查与 238 项冒烟验收零回归。
+
+### 本次实现
+
+- **Blender 15 件原创道具**（程序化 bpy 建模 → 合并单网格 → Smart UV → Cycles CPU 烘焙 BaseColor/Emission/Normal/MaskMap → 三角化 FBX）：`PagodaTower`（六层八角 26.4m 宝塔，38k 三角面）、`Pavilion`（六角双檐亭）、`MoonGate`（布尔挖洞月洞门）、`PaifangGate`（牌坊）、`PalaceWall`（宫墙照壁，对应集装箱掩体）、`StoneBalustrade`（汉白玉栏板，对应路障）、`StoneLantern`（3.37m 石灯笼塔，对应发电机塔）、`GiftCrates`（朱漆贡箱堆，对应货箱）、`ScholarRock`（太湖石假山，对应冰岩）、`LanternPost`、`GardenWallLong/Short`（粉墙黛瓦花格窗围墙）、`KoiBridge`（石拱桥）、`BambooCluster`（翠竹）、`KarstPeak`（桂林峰林剪影）。2048² 贴图用于 7 件主建筑，其余 1024²；全部落在 `Assets/BigBattle/Resources/Garden/<Name>/`（FBX + 4 贴图 + Standard 材质 + Prefab）。
+- **Unity 着色器与运行时的夜景升级**：`DaySkybox` 新增 `_Night/_Stars` 夜景分支（深靛渐变、带月海纹理的明月与光晕、闪烁繁星、月光流云）；`RealisticGround` 新增 `_Garden` 分支（错缝青石板与苔缝、莲花纹中心台与金线环、锦鲤池环 + 荷叶、木栈道）；`PbrArt` 增加 `GardenGroundMat()` 与夜景反射立方体贴图；新增 `Runtime/Frontline/GardenArt.cs`（Prefab 缓存/实例化/碰撞盒贴合）；`ArcticStationMap` 视觉层全面重写为庭院场景（月光主光 1.08 + 暖灯笼补光、夜明珠金环替换反应堆外观、石莲灯柱、花瓣 + 萤火虫替代降雪、规则氛围颜色全面夜景化），碰撞/射线/公共接口原样保留；`ControlMatch` 空投补给改用 BB-07 补给箱 Prefab（保留类型色光带与光柱）；HUD 版本徽标更新 v1.1.0。
+- **导入与预览工具**：新增 `Editor/GardenAssetImporter.cs`（`Setup` 建材质/Prefab/贴图导入设置；`Verify` 独立会话落盘校验 15+1 项；`Preview` 在编辑器内构建地图并渲染 5 个视角到 `Artifacts/GardenPreview/`）；`Tools/MakeFrontlineGif.py` 输出切换到 v1100 命名；清理 4 个旧代码未使用变量警告恢复 0 warnings。
+- 文档：README、DESIGN、FRONTLINE、VALIDATION、AGENTS 全面更新到 v1.1.0；新增 `Docs/Images/frontline-v1100.gif` 与 10 张 v1100 文档静帧、`Docs/Validation/{smoke-report-v1100,frontline-preview-v1100,build-v110}.json`。
+
+### 验证与修复
+
+- 离线源码编译通过，纯逻辑检查 **221 通过 / 0 失败**；`GardenAssetImporter.Setup` 16 项导入成功、`Verify` 16 OK / 0 fail（`Artifacts/garden-verify.log`）。
+- 预览迭代修复：首轮发现部分道具实例名误当 Prefab 键（KarstPeak/GardenWall 等未生成）→ 修正映射后 0 缺失；首版黑色 PointBase 圆盘遮住莲花地雕 → 移除让地面纹样显现；远山过黑过大 → 重烘 KarstPeak（提亮 + 0.82 缩放）；发光倍率 1.9→1.5 保持暖色窗灯；环境光/雾密度微调。
+- 团结 Windows x64 构建 **Succeeded / 0 errors / 0 warnings / 294,048,060 字节**（Version 1.1.0）；独立玩家验收 **238 通过 / 0 失败 / 0 异常**（UTC 2026-12-31T11:56:25Z，11 张截图，`Artifacts/player-smoke.log` 零缺失花园资源），实机截图经人工检查（英雄选择、单人/分屏对战、首领战）；展示录制 `--frontline-preview` 产出 **148 帧 + 7 静帧**（0 异常），GIF `Docs/Images/frontline-v1100.gif` 13,672,768 字节 / 148 帧 / 640×360 / 10fps；便携包 `Builds/BigBattle-v1.1.0-Windows.zip` **80,368,097 字节 / 137 项 / CRC PASS**（`Docs/Validation/build-v110.json`）。
+
+### 交接、限制与下一步
+
+- 玉霄庭院是原创设计（仅氛围参考中式园林夜景塔楼），未复制《守望先锋》漓江塔庭院或其他任何游戏的关卡几何；角色/武器仍为既有程序化机甲写实风格，未在本次重制。
+- 新增 15 件道具使玩家数据从 120MB 增至 294MB（主要来自多套 2048² 贴图）；背景道具（宝塔/亭/峰林/石桥/竹丛）无碰撞体与 LOD（竞技场碰撞仍由未变的 18 个 Obstacle AABB 驱动）。Blender 源文件与烘焙脚本仅保留在本机 gitignored `Artifacts/BlenderDemo/`。
+- 实体手柄/第二键盘/电视性能与平衡试玩仍待人工验证（同 v1.0 遗留项）。
+- 下一步：真人试玩评估夜景亮度/可读性与帧率（如 294MB 需瘦身可将部分 2048 贴图降至 1024 或合并图集）；后续可把英雄/武器也切换为 Blender 高模资产，或为宝塔/宝顶补充 LOD 与碰撞以支持更多玩法。

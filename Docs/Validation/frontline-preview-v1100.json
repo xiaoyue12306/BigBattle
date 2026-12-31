@@ -1,0 +1,31 @@
+{
+  "version": "1.1.0",
+  "mode": "--frontline-preview",
+  "device": "NVIDIA GeForce RTX 4060 Ti",
+  "api": "Direct3D11",
+  "frames": 148,
+  "fps": 10,
+  "durationSeconds": 14.8,
+  "gif": {
+    "file": "Docs/Images/frontline-v1100.gif",
+    "width": 640,
+    "height": 360,
+    "bytes": 13672768,
+    "sha256": "eeda3767ce3f45dbdc66898d35ad984aed9de5ecaffda4b0553ad9e3ea912a86",
+    "frames": 148,
+    "loop": 0
+  },
+  "stills": [
+    "frontline-v1100-boss.png",
+    "frontline-v1100-coop-split.png",
+    "frontline-v1100-draft.png",
+    "frontline-v1100-pause.png",
+    "frontline-v1100-results.png",
+    "frontline-v1100-select-bulwark.png",
+    "frontline-v1100-select-falcon.png",
+    "frontline-v1100-select-lumen.png",
+    "frontline-v1100-select-party.png",
+    "frontline-v1100-select-vesper.png"
+  ],
+  "notes": "Real-time capture from the built Windows player on the JADE TERRACE garden arena: AI-driven hero-select turntable, staged 2P split-screen co-op fight with ults/pickups/souls, final Warden boss fight and roguelike draft overlay. Diagnostic capture, not manual play or a performance benchmark."
+}
