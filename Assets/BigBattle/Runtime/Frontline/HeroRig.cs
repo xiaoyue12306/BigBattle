@@ -18,9 +18,28 @@ namespace BigBattle
         sealed class Extra { public Transform t; public Vector3 basePos; public Vector3 baseEuler; public Vector3 spin; public float bobAmp,bobSpeed,phase; }
         readonly List<Extra> extras=new List<Extra>();
         float walkPhase,recoilSmooth,deadBlend,castSmooth,crouchSmooth,time;
-        Vector3 aSr,aEr,aSl,aEl;
-        float legLAngle,legRAngle,kneeLAngle,kneeRAngle;
+        float legLAngle,legRAngle,kneeLAngle,kneeRAngle,footLAngle,footRAngle;
         bool armsInit;
+        // Spring-driven animation state (v1.3.0): damped springs add follow-through, landing recovery,
+        // strafe/turn banking and inertial weapon sway on top of the procedural gait.
+        struct Sp
+        {
+            public float x,v;
+            public float Step(float target,float omega,float zeta,float dt)
+            {
+                int n=Mathf.Clamp(Mathf.CeilToInt(dt*80f),1,10);
+                float h=dt/n;
+                for(int i=0;i<n;i++){float a=omega*omega*(target-x)-2f*zeta*omega*v;v+=a*h;x+=v*h;}
+                return x;
+            }
+        }
+        static void Snap(ref Sp s,float value){s.x=value;s.v=0f;}
+        Sp sLegL,sLegR,sKneeL,sKneeR,sFootL,sFootR,sDrive,sFwd,sStrafe,sYawRate,sAir,sLand,sCrouch;
+        Sp sHipX,sHipYaw,sHipRoll,sHipPitch;
+        Sp sTorsoP,sTorsoY,sTorsoR,sHeadP,sHeadY,sHeadR;
+        Sp sShRx,sShRy,sShRz,sElRx,sElRy,sElRz,sShLx,sShLy,sShLz,sElLx,sElLy,sElLz;
+        Sp sSwayP,sSwayY;
+        bool havePrev; Vector3 prevPos; float prevYaw; bool prevGrounded=true; float airVy;
 
         class Mats
         {
@@ -224,85 +243,129 @@ namespace BigBattle
             if(heavy)Box(foot,"BootArmor",new Vector3(.18f*S,.12f*S,.3f*S),.045f*S,m.secondary,new Vector3(0,0,.05f*S));
         }
 
-        // Full procedural pose/animator. dt is scaled gameplay time; dead is explicit so respawn snaps back.
+        // Full procedural pose/animator (v1.3.0): spring-driven gait with heel/toe foot roll, idle weight
+        // shift + breathing, air/landing recovery, strafe & turn banking, follow-through arms, inertial
+        // weapon sway and a staged collapse. dt is scaled gameplay time; dead is explicit.
         public void Animate(float dt,float speedNorm,bool grounded,float aimPitch,float recoil,float reload01,float cast01,int castKind,bool dead,float deadTime,bool stunned,float dash01,bool ultActive)
         {
             if(dt<=0f)return;
             time+=dt;
+            // ---- derive motion from the root transform (works for humans, bots and the hero-select stage)
+            Vector3 wpos=Root!=null?Root.position:Vector3.zero;
+            float yaw=Root!=null?Root.eulerAngles.y:0f;
+            Vector3 localVel=Vector3.zero;float yawRate=0f;
+            if(havePrev&&dt>1e-5f)
+            {
+                Vector3 d=wpos-prevPos;
+                if(d.sqrMagnitude<1.44f)
+                {
+                    localVel=Root!=null?Root.InverseTransformDirection(d)/dt:d/dt;
+                    yawRate=Mathf.DeltaAngle(prevYaw,yaw)/dt;
+                }
+            }
+            havePrev=true;prevPos=wpos;prevYaw=yaw;
+            if(!prevGrounded&&grounded&&!dead)
+            {
+                float impact=Mathf.Clamp(-airVy*.07f,.015f,.24f);
+                sLand.v-=impact*11f;
+            }
+            if(!grounded)airVy=Mathf.Lerp(airVy,localVel.y,1f-Mathf.Exp(-dt*12f));
+            else airVy=Mathf.Lerp(airVy,0f,1f-Mathf.Exp(-dt*24f));
+            prevGrounded=grounded;
+
             recoilSmooth=Mathf.Clamp01(recoil);
             float targetDead=dead?1f:0f;
             deadBlend=Mathf.MoveTowards(deadBlend,targetDead,dt*5.5f);
             castSmooth=Mathf.Lerp(castSmooth,Mathf.Clamp01(cast01),1f-Mathf.Exp(-dt*16f));
-            float crouchTarget=dead?0f:(castKind==3?Mathf.Clamp01(cast01):Mathf.Clamp01(dash01)*.35f);
-            crouchSmooth=Mathf.Lerp(crouchSmooth,crouchTarget,1f-Mathf.Exp(-dt*14f));
+            float crouchTarget=dead?0f:(castKind==3?Mathf.Clamp01(cast01):Mathf.Clamp01(dash01)*.38f);
+            crouchSmooth=sCrouch.Step(crouchTarget,18f,.9f,dt);
             float move=Mathf.Clamp01(speedNorm);
-            if(!dead&&grounded&&move>.04f)walkPhase+=dt*Mathf.Lerp(6f,15.5f,move);
+            float drive=sDrive.Step(Mathf.Clamp01(localVel.magnitude/6f),16f,.9f,dt);
+            float vf=sFwd.Step(Mathf.Clamp(localVel.z/6f,-1.2f,1.2f),14f,.9f,dt);
+            float vs=sStrafe.Step(Mathf.Clamp(localVel.x/6f,-1.2f,1.2f),12f,.85f,dt);
+            float yr=sYawRate.Step(Mathf.Clamp(yawRate,-420f,420f),10f,.8f,dt);
+            float air=sAir.Step((!grounded&&!dead)?1f:0f,15f,.9f,dt);
+            float landDip=Mathf.Clamp(sLand.Step(0f,13f,.55f,dt),-.22f,.10f);
+            float idle=1f-drive;
+            float breath=Mathf.Sin(time*1.55f);
+            float weightShift=Mathf.Sin(time*.85f);
             float aim=Mathf.Clamp(aimPitch,-52f,44f);
-            // Legs.
-            float swing=Mathf.Lerp(18f,40f,move);
-            float bend=Mathf.Lerp(14f,74f,move);
-            float tLegL=-Mathf.Sin(walkPhase)*swing;
-            float tKneeL=Mathf.Max(0f,Mathf.Sin(walkPhase+.85f))*bend;
-            float tLegR=-Mathf.Sin(walkPhase+Mathf.PI)*swing;
-            float tKneeR=Mathf.Max(0f,Mathf.Sin(walkPhase+Mathf.PI+.85f))*bend;
-            if(!grounded&&!dead)
+
+            // ---- legs: signed-stride gait, knee lag, foot roll; air tuck, crouch, limp when dead
+            float phaseDir=vf<-.15f?-1f:1f;
+            if(drive>.02f)walkPhase+=dt*(4.6f+8.8f*drive)*phaseDir*Mathf.Clamp01(drive*4f);
+            float stride=Mathf.Lerp(15f,42f,drive)*Mathf.Lerp(1f,1.08f,Mathf.Abs(vf));
+            if(vf<-.2f)stride*=.74f;
+            float bend=Mathf.Lerp(10f,76f,drive);
+            float tLegL=-Mathf.Sin(walkPhase)*stride;
+            float tKneeL=6f+10f*drive+Mathf.Max(0f,Mathf.Sin(walkPhase+.85f))*bend;
+            float tLegR=-Mathf.Sin(walkPhase+Mathf.PI)*stride;
+            float tKneeR=6f+10f*drive+Mathf.Max(0f,Mathf.Sin(walkPhase+Mathf.PI+.85f))*bend;
+            if(vf<-.2f){tKneeL+=10f*drive;tKneeR+=10f*drive;}
+            if(air>.001f)
             {
-                tLegL=Mathf.Lerp(tLegL,-30f,.7f);tKneeL=Mathf.Lerp(tKneeL,58f,.7f);
-                tLegR=Mathf.Lerp(tLegR,-6f,.55f);tKneeR=Mathf.Lerp(tKneeR,72f,.7f);
+                tLegL=Mathf.Lerp(tLegL,-30f,.72f*air);tKneeL=Mathf.Lerp(tKneeL,60f,.72f*air);
+                tLegR=Mathf.Lerp(tLegR,-6f,.55f*air);tKneeR=Mathf.Lerp(tKneeR,74f,.55f*air);
             }
             if(crouchSmooth>.01f)
             {
                 tLegL-=34f*crouchSmooth;tLegR-=34f*crouchSmooth;
-                tKneeL+=40f*crouchSmooth;tKneeR+=40f*crouchSmooth;
+                tKneeL+=42f*crouchSmooth;tKneeR+=42f*crouchSmooth;
             }
-            if(dead||deadBlend>.6f){tLegL=-4f;tLegR=6f;tKneeL=10f;tKneeR=14f;}
-            float lk=1f-Mathf.Exp(-dt*17f);
-            legLAngle=Mathf.Lerp(legLAngle,tLegL,lk);legRAngle=Mathf.Lerp(legRAngle,tLegR,lk);
-            kneeLAngle=Mathf.Lerp(kneeLAngle,tKneeL,lk);kneeRAngle=Mathf.Lerp(kneeRAngle,tKneeR,lk);
+            if(dead){tLegL=-6f;tLegR=8f;tKneeL=14f;tKneeR=18f;}
+            legLAngle=sLegL.Step(tLegL,22f,.92f,dt);legRAngle=sLegR.Step(tLegR,22f,.92f,dt);
+            kneeLAngle=sKneeL.Step(tKneeL,24f,.9f,dt);kneeRAngle=sKneeR.Step(tKneeR,24f,.9f,dt);
+            float tFootL=-(legLAngle+kneeLAngle)*.44f+drive*Mathf.Max(0f,Mathf.Sin(walkPhase+2.1f))*12f-air*8f;
+            float tFootR=-(legRAngle+kneeRAngle)*.44f+drive*Mathf.Max(0f,Mathf.Sin(walkPhase+Mathf.PI+2.1f))*12f-air*8f;
+            footLAngle=sFootL.Step(tFootL,20f,.85f,dt);footRAngle=sFootR.Step(tFootR,20f,.85f,dt);
             LegL.localRotation=Quaternion.Euler(legLAngle,0,0);
             LegR.localRotation=Quaternion.Euler(legRAngle,0,0);
             KneeL.localRotation=Quaternion.Euler(kneeLAngle,0,0);
             KneeR.localRotation=Quaternion.Euler(kneeRAngle,0,0);
-            FootL.localRotation=Quaternion.Euler(-(legLAngle+kneeLAngle)*.42f,0,0);
-            FootR.localRotation=Quaternion.Euler(-(legRAngle+kneeRAngle)*.42f,0,0);
-            // Hips & torso.
-            float airBob=grounded?0f:.03f;
-            float bob=-Mathf.Abs(Mathf.Sin(walkPhase))*.055f*S*move*(grounded?1f:0f)+Mathf.Sin(time*1.65f)*.006f*S+airBob*S;
+            FootL.localRotation=Quaternion.Euler(footLAngle,0,0);
+            FootR.localRotation=Quaternion.Euler(footRAngle,0,0);
+
+            // ---- hips: bob, lateral weight shift, pelvis yaw/roll, landing dip
+            float bob=(-Mathf.Abs(Mathf.Sin(walkPhase))*.05f*drive+breath*.006f+idle*weightShift*.004f)*S;
+            float airBob=air*.03f*S;
             float crouch=crouchSmooth*.2f*S;
-            Hips.localPosition=new Vector3(0,BaseHipsY+bob-crouch,0);
-            Hips.localRotation=Quaternion.Euler(0,Mathf.Sin(walkPhase)*3.5f*move,0);
-            float lean=move*8.5f+dash01*24f+crouchSmooth*22f-recoilSmooth*2.2f+aim*.14f+(grounded?0f:5f);
-            float twist=Mathf.Sin(walkPhase)*5f*move;
-            float roll=Mathf.Sin(walkPhase)*2.4f*move;
+            float hipX=(Mathf.Sin(walkPhase)*.022f*drive+idle*weightShift*.014f)*S*B;
+            Hips.localPosition=new Vector3(sHipX.Step(hipX,16f,.9f,dt),BaseHipsY+bob-crouch+landDip*S+airBob,0f);
+            float hipYawT=Mathf.Sin(walkPhase)*5.5f*drive+idle*weightShift*1.4f;
+            float hipRollT=-Mathf.Sin(walkPhase)*2.6f*drive+idle*weightShift*1.2f;
+            float hipPitchT=drive*2.2f-crouchSmooth*5f-landDip*28f;
+            Hips.localRotation=Quaternion.Euler(sHipPitch.Step(hipPitchT,17f,.9f,dt),sHipYaw.Step(hipYawT,17f,.88f,dt),sHipRoll.Step(hipRollT,17f,.88f,dt));
+
+            // ---- torso: speed lean, dash/cast/landing, strafe & turn banking with spring follow-through
+            float lean=drive*7.5f+dash01*22f+crouchSmooth*20f-recoilSmooth*2.2f+aim*.12f+air*4f-landDip*52f;
+            float twist=Mathf.Sin(walkPhase)*4.5f*drive-vs*6f;
+            float roll=-Mathf.Sin(walkPhase)*2.2f*drive-vs*7f+Mathf.Clamp(yr*.011f,-4.5f,4.5f);
             if(stunned&&!dead){lean=16f+Mathf.Sin(time*13f)*5f;roll=Mathf.Sin(time*10f)*7f;twist=Mathf.Sin(time*8f)*5f;}
-            if(deadBlend>0f){lean=Mathf.Lerp(lean,-6f,deadBlend);twist=Mathf.Lerp(twist,0f,deadBlend);roll=Mathf.Lerp(roll,4f,deadBlend);}
-            Torso.localRotation=Quaternion.Euler(lean,twist,roll);
+            if(dead){lean=8f;twist=0f;roll=5f;}
+            else if(deadBlend>0f){lean=Mathf.Lerp(lean,-6f,deadBlend);twist=Mathf.Lerp(twist,0f,deadBlend);roll=Mathf.Lerp(roll,4f,deadBlend);}
+            float tp=sTorsoP.Step(lean,19f,.84f,dt),ty=sTorsoY.Step(twist,19f,.84f,dt),tr=sTorsoR.Step(roll,19f,.84f,dt);
+            Torso.localRotation=Quaternion.Euler(tp,ty,tr);
             Torso.localPosition=new Vector3(0,.08f*S,0);
-            Head.localRotation=Quaternion.Euler(Mathf.Clamp(-lean*.5f+aim*.42f,-30f,30f),-twist*.55f,-roll*.35f);
-            // Arms.
+
+            // ---- head: aim tracking with counter-rotation, idle scanning and spring lag
+            float headPitchT=Mathf.Clamp(-tp*.5f+aim*.42f,-32f,32f)+Mathf.Sin(walkPhase*2f)*1.4f*drive+idle*breath*1.1f-(stunned&&!dead?Mathf.Sin(time*9f)*4f:0f);
+            float headYawT=-ty*.55f+idle*(Mathf.Sin(time*.37f)*7f+Mathf.Sin(time*.23f+1.7f)*3f)+vs*4.5f;
+            float headRollT=-tr*.35f+idle*weightShift*1.6f;
+            Head.localRotation=Quaternion.Euler(sHeadP.Step(headPitchT,14f,.82f,dt),sHeadY.Step(headYawT,13f,.8f,dt),sHeadR.Step(headRollT,13f,.8f,dt));
+
+            // ---- arms: aim pose + step bob + recoil distribution, cast/reload/stun/dead poses, springed
             float tilt=Mathf.Clamp(aim,-45f,40f);
-            Vector3 sr=new Vector3(-62f+tilt*.3f-recoilSmooth*3f,0,-14f);
-            Vector3 er=new Vector3(-58f,0,0);
-            Vector3 sl=new Vector3(-70f+tilt*.26f,0,24f);
-            Vector3 el=new Vector3(-46f,0,0);
+            float stepBob=Mathf.Sin(walkPhase*2f)*drive;
+            Vector3 sr=new Vector3(-62f+tilt*.3f-recoilSmooth*4.5f+stepBob*1.5f+air*-4f,0,-14f+vs*2.5f);
+            Vector3 er=new Vector3(-58f-recoilSmooth*3.5f+stepBob*.8f,0,0);
+            Vector3 sl=new Vector3(-70f+tilt*.26f+Mathf.Sin(walkPhase)*2.2f*drive+air*-5f,0,24f+vs*2f);
+            Vector3 el=new Vector3(-46f-recoilSmooth*1.6f+Mathf.Sin(walkPhase)*1.4f*drive,0,0);
             float cast=Mathf.Clamp01(cast01);
             if(cast>.001f)
             {
-                if(castKind==1)
-                {
-                    sl=Vector3.Lerp(sl,new Vector3(-94f,0,12f),cast);el=Vector3.Lerp(el,new Vector3(-16f,0,0),cast);
-                    sr=Vector3.Lerp(sr,new Vector3(-56f,0,-9f),cast);er=Vector3.Lerp(er,new Vector3(-46f,0,0),cast);
-                }
-                else if(castKind==2)
-                {
-                    sl=Vector3.Lerp(sl,new Vector3(-132f,0,42f),cast);el=Vector3.Lerp(el,new Vector3(-18f,0,0),cast);
-                    sr=Vector3.Lerp(sr,new Vector3(-116f,0,-38f),cast);er=Vector3.Lerp(er,new Vector3(-22f,0,0),cast);
-                }
-                else if(castKind==3)
-                {
-                    sl=Vector3.Lerp(sl,new Vector3(-34f,0,20f),cast);el=Vector3.Lerp(el,new Vector3(-18f,0,0),cast);
-                    sr=Vector3.Lerp(sr,new Vector3(-32f,0,-16f),cast);er=Vector3.Lerp(er,new Vector3(-16f,0,0),cast);
-                }
+                if(castKind==1){sl=Vector3.Lerp(sl,new Vector3(-94f,0,12f),cast);el=Vector3.Lerp(el,new Vector3(-16f,0,0),cast);sr=Vector3.Lerp(sr,new Vector3(-56f,0,-9f),cast);er=Vector3.Lerp(er,new Vector3(-46f,0,0),cast);}
+                else if(castKind==2){sl=Vector3.Lerp(sl,new Vector3(-132f,0,42f),cast);el=Vector3.Lerp(el,new Vector3(-18f,0,0),cast);sr=Vector3.Lerp(sr,new Vector3(-116f,0,-38f),cast);er=Vector3.Lerp(er,new Vector3(-22f,0,0),cast);}
+                else if(castKind==3){sl=Vector3.Lerp(sl,new Vector3(-34f,0,20f),cast);el=Vector3.Lerp(el,new Vector3(-18f,0,0),cast);sr=Vector3.Lerp(sr,new Vector3(-32f,0,-16f),cast);er=Vector3.Lerp(er,new Vector3(-16f,0,0),cast);}
             }
             float reloadPose=Mathf.Clamp01(reload01);
             float rp=Mathf.Sin(reloadPose*Mathf.PI);
@@ -311,54 +374,62 @@ namespace BigBattle
                 sl=Vector3.Lerp(sl,new Vector3(-38f,0,32f),rp);el=Vector3.Lerp(el,new Vector3(-80f,0,0),rp);
                 sr=Vector3.Lerp(sr,new Vector3(-56f,0,-10f),rp);er=Vector3.Lerp(er,new Vector3(-64f,0,0),rp);
             }
-            if(ultActive)
-            {
-                sl=Vector3.Lerp(sl,new Vector3(-98f,0,20f),.35f);sr=Vector3.Lerp(sr,new Vector3(-88f,0,-18f),.35f);
-            }
-            if(stunned&&!dead)
-            {
-                sr=new Vector3(-16f,0,-8f);er=new Vector3(-15f,0,0);sl=new Vector3(-20f,0,10f);el=new Vector3(-14f,0,0);
-            }
-            if(dead||deadBlend>.5f)
-            {
-                sr=Vector3.Lerp(sr,new Vector3(-10f,0,-6f),Mathf.Max(deadBlend,.75f));er=new Vector3(-12f,0,0);
-                sl=Vector3.Lerp(sl,new Vector3(-12f,0,8f),Mathf.Max(deadBlend,.75f));el=new Vector3(-10f,0,0);
-            }
-            if(!armsInit){aSr=sr;aEr=er;aSl=sl;aEl=el;armsInit=true;}
-            float ak=1f-Mathf.Exp(-dt*(dead?13f:17f));
-            aSr=Vector3.Lerp(aSr,sr,ak);aEr=Vector3.Lerp(aEr,er,ak);aSl=Vector3.Lerp(aSl,sl,ak);aEl=Vector3.Lerp(aEl,el,ak);
-            ShoulderR.localRotation=Quaternion.Euler(aSr);ElbowR.localRotation=Quaternion.Euler(aEr);
-            ShoulderL.localRotation=Quaternion.Euler(aSl);ElbowL.localRotation=Quaternion.Euler(aEl);
+            if(ultActive){sl=Vector3.Lerp(sl,new Vector3(-98f,0,20f),.35f);sr=Vector3.Lerp(sr,new Vector3(-88f,0,-18f),.35f);}
+            if(stunned&&!dead){sr=new Vector3(-16f,0,-8f);er=new Vector3(-15f,0,0f);sl=new Vector3(-20f,0,10f);el=new Vector3(-14f,0,0f);}
+            if(dead){sr=new Vector3(-10f,0,-6f);er=new Vector3(-12f,0,0f);sl=new Vector3(-12f,0,8f);el=new Vector3(-10f,0,0f);}
+            else if(deadBlend>.5f){float dbl=Mathf.Max(deadBlend,.75f);sr=Vector3.Lerp(sr,new Vector3(-10f,0,-6f),dbl);er=new Vector3(-12f,0,0f);sl=Vector3.Lerp(sl,new Vector3(-12f,0,8f),dbl);el=new Vector3(-10f,0,0f);}
+            if(!armsInit){Snap(ref sShRx,sr.x);Snap(ref sShRy,sr.y);Snap(ref sShRz,sr.z);Snap(ref sElRx,er.x);Snap(ref sElRy,er.y);Snap(ref sElRz,er.z);Snap(ref sShLx,sl.x);Snap(ref sShLy,sl.y);Snap(ref sShLz,sl.z);Snap(ref sElLx,el.x);Snap(ref sElLy,el.y);Snap(ref sElLz,el.z);armsInit=true;}
+            float om=dead?13f:21f,ze=dead?.95f:.82f;
+            ShoulderR.localRotation=Quaternion.Euler(sShRx.Step(sr.x,om,ze,dt),sShRy.Step(sr.y,om,ze,dt),sShRz.Step(sr.z,om,ze,dt));
+            ElbowR.localRotation=Quaternion.Euler(sElRx.Step(er.x,om,ze,dt),sElRy.Step(er.y,om,ze,dt),sElRz.Step(er.z,om,ze,dt));
+            ShoulderL.localRotation=Quaternion.Euler(sShLx.Step(sl.x,om,ze,dt),sShLy.Step(sl.y,om,ze,dt),sShLz.Step(sl.z,om,ze,dt));
+            ElbowL.localRotation=Quaternion.Euler(sElLx.Step(el.x,om,ze,dt),sElLy.Step(el.y,om,ze,dt),sElLz.Step(el.z,om,ze,dt));
             HandR.localRotation=Quaternion.Euler(-8f,0,0);HandL.localRotation=Quaternion.Euler(-8f,0,0);
-            // Weapon orientation follows aim direction in world; reload tilts it.
+            float swayP=sSwayP.Step(Mathf.Sin(walkPhase*2f)*1.5f*drive+stepBob*.5f-landDip*46f+airVy*.35f,9f,.7f,dt);
+            float swayY=sSwayY.Step(Mathf.Clamp(-yr*.02f,-6f,6f)+vs*3f+Mathf.Sin(walkPhase)*2.2f*drive,9f,.7f,dt);
+            // ---- weapon: world-space aim + reload tilt + inertial sway + recoil nudge
             if(WeaponRoot!=null)
             {
                 if(deadBlend>.02f)
                 {
-                    WeaponRoot.localRotation=Quaternion.Slerp(WeaponRoot.localRotation,Quaternion.Euler(25f,0,35f),deadBlend);
+                    float f=Mathf.Clamp01(deadTime/0.55f);
+                    float accel=f*f*(2f-f);
+                    WeaponRoot.localRotation=Quaternion.Slerp(WeaponRoot.localRotation,Quaternion.Euler(25f,0,35f),Mathf.Max(deadBlend,accel));
                 }
                 else
                 {
-                    float t=Mathf.Clamp01(reload01);
-                    float rt=Mathf.Sin(t*Mathf.PI);
-                    WeaponRoot.rotation=Root.rotation*Quaternion.Euler(aim+rt*34f,-rt*14f,rt*18f);
+                    float t01=Mathf.Clamp01(reload01);
+                    float rt=Mathf.Sin(t01*Mathf.PI);
+                    WeaponRoot.rotation=Root.rotation*Quaternion.Euler(aim+rt*34f+swayP+recoilSmooth*1.1f,-rt*14f+swayY,rt*18f+swayY*.35f);
                 }
             }
-            // Death tilt.
+            // ---- staged collapse (accelerating fall + small bounce) or alive recovery
             if(Visual!=null)
             {
-                Visual.localRotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Euler(-84f,0,0),deadBlend);
-                Visual.localPosition=new Vector3(0,deadBlend*.07f*S,0);
+                if(dead)
+                {
+                    float f=Mathf.Clamp01(deadTime/0.55f);
+                    float accel=f*f*(2f-f);
+                    float bounce=0f;
+                    if(deadTime>0.55f){float bt=deadTime-0.55f;bounce=Mathf.Sin(bt*16f)*4.5f*Mathf.Exp(-bt*7f);}
+                    Visual.localRotation=Quaternion.Euler(-86f*accel+bounce,0f,9f*accel);
+                    Visual.localPosition=new Vector3(0f,(.07f*S)*accel+Mathf.Abs(bounce)*.0012f,0f);
+                }
+                else if(deadBlend>.001f)
+                {
+                    Visual.localRotation=Quaternion.Slerp(Quaternion.identity,Quaternion.Euler(-84f,0,0),deadBlend);
+                    Visual.localPosition=new Vector3(0,deadBlend*.07f*S,0);
+                }
             }
-            // Cloth.
+            // ---- cloth: step bounce + inertial lag + strafe/turn sweep
             for(int i=0;i<Cloth.Count;i++)
             {
-                float sway=Mathf.Sin(time*1.9f+i*.75f)*(4f+move*4f)+move*9f+dash01*28f;
-                float sideSway=Mathf.Sin(time*1.4f+i*.6f+1f)*(3f+move*3f);
+                float sway=Mathf.Sin(time*2.0f+i*.75f)*(3.5f+move*4.5f)+move*9.5f+dash01*30f+Mathf.Sin(walkPhase*1.0f+i*.9f)*move*5.5f+airVy*1.2f;
+                float sideSway=Mathf.Sin(time*1.4f+i*.6f+1f)*(3f+move*3f)-vs*11f-Mathf.Clamp(yr*.02f,-6f,6f);
                 var b=clothBase[i];
                 Cloth[i].localRotation=Quaternion.Euler(b.x+sway,b.y,b.z+sideSway);
             }
-            // Extras.
+            // ---- extras (halo, bio orb)
             for(int i=0;i<extras.Count;i++)
             {
                 var e=extras[i];
@@ -369,12 +440,21 @@ namespace BigBattle
         public void SnapDeath()
         {
             deadBlend=1f;
-            if(Visual!=null){Visual.localRotation=Quaternion.Euler(-84f,0,0);Visual.localPosition=new Vector3(0,.07f*S,0);}
+            if(Visual!=null){Visual.localRotation=Quaternion.Euler(-86f,0f,9f);Visual.localPosition=new Vector3(0,.07f*S,0);}
         }
         public void ResetDeath()
         {
             deadBlend=0f;armsInit=false;castSmooth=0f;crouchSmooth=0f;recoilSmooth=0f;
+            walkPhase=0f;havePrev=false;prevGrounded=true;airVy=0f;
+            sLegL=default;sLegR=default;sKneeL=default;sKneeR=default;sFootL=default;sFootR=default;
+            sDrive=default;sFwd=default;sStrafe=default;sYawRate=default;sAir=default;sLand=default;sCrouch=default;
+            sHipX=default;sHipYaw=default;sHipRoll=default;sHipPitch=default;
+            sTorsoP=default;sTorsoY=default;sTorsoR=default;sHeadP=default;sHeadY=default;sHeadR=default;
+            sShRx=default;sShRy=default;sShRz=default;sElRx=default;sElRy=default;sElRz=default;
+            sShLx=default;sShLy=default;sShLz=default;sElLx=default;sElLy=default;sElLz=default;
+            sSwayP=default;sSwayY=default;
             if(Visual!=null){Visual.localRotation=Quaternion.identity;Visual.localPosition=Vector3.zero;}
+            if(Hips!=null)Hips.localPosition=new Vector3(0,BaseHipsY,0);
         }
         public void SetVisible(bool visible)
         {

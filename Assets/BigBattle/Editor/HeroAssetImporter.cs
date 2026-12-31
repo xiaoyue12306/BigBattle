@@ -275,11 +275,32 @@ namespace BigBattle.Editor
                     cam.targetTexture=null;
                     string path=PreviewDir+"/"+hero+".png";
                     File.WriteAllBytes(path,shot.EncodeToPNG());
+                    lines.Add("HERO_PREVIEW "+path+" renderers="+renderers);
+                    // Motion check renders: forward jog and right strafe (root moves so the rig derives velocity).
+                    AdvanceRun(rig);
+                    cam.targetTexture=target;
+                    cam.Render();
+                    RenderTexture.active=target;
+                    shot.ReadPixels(new Rect(0,0,width,height),0,0);
+                    shot.Apply();
+                    RenderTexture.active=previous;
+                    File.WriteAllBytes(PreviewDir+"/"+hero+"_run.png",shot.EncodeToPNG());
+                    lines.Add("HERO_PREVIEW "+PreviewDir+"/"+hero+"_run.png");
+                    // Right-strafe banking check (root moves sideways so lateral velocity engages).
+                    AdvanceStrafe(rig);
+                    cam.targetTexture=target;
+                    cam.Render();
+                    RenderTexture.active=target;
+                    shot.ReadPixels(new Rect(0,0,width,height),0,0);
+                    shot.Apply();
+                    RenderTexture.active=previous;
+                    File.WriteAllBytes(PreviewDir+"/"+hero+"_strafe.png",shot.EncodeToPNG());
+                    lines.Add("HERO_PREVIEW "+PreviewDir+"/"+hero+"_strafe.png");
                     UnityEngine.Object.DestroyImmediate(shot);
                     target.Release();
                     UnityEngine.Object.DestroyImmediate(target);
                     UnityEngine.Object.DestroyImmediate(camGo);
-                    lines.Add("HERO_PREVIEW "+path+" renderers="+renderers);
+                    lines.Add("HERO_PREVIEW_DONE "+hero);
                     UnityEngine.Object.DestroyImmediate(holder);
                 }
                 UnityEngine.Object.DestroyImmediate(floorMat);
@@ -303,6 +324,40 @@ namespace BigBattle.Editor
             }
             File.WriteAllLines("Artifacts/heroes-preview.log",lines);
             foreach(var line in lines) Debug.Log(line);
+        }
+
+        // Advances the rig through a forward jog while moving its root so velocity-derived animation engages,
+        // then resets the root in front of the camera for the still.
+        static void AdvanceRun(HeroRig rig)
+        {
+            rig.ResetDeath();
+            rig.Root.position=Vector3.zero;
+            rig.Root.rotation=Quaternion.Euler(0f,-30f,0f);
+            float dt=1f/60f;
+            for(int k=0;k<30;k++)
+            {
+                Vector3 dir=rig.Root.rotation*Vector3.forward*5.8f*dt;
+                rig.Root.position+=dir;
+                rig.Animate(dt,0.93f,true,0f,0f,0f,0f,0,false,0f,false,0f,false);
+            }
+            rig.Root.position=Vector3.zero;
+            rig.Animate(dt,0.93f,true,0f,0f,0f,0f,0,false,0f,false,0f,false);
+        }
+
+        static void AdvanceStrafe(HeroRig rig)
+        {
+            rig.ResetDeath();
+            rig.Root.position=Vector3.zero;
+            rig.Root.rotation=Quaternion.Euler(0f,-30f,0f);
+            float dt=1f/60f;
+            for(int k=0;k<34;k++)
+            {
+                Vector3 dir=rig.Root.rotation*Vector3.right*5.4f*dt;
+                rig.Root.position+=dir;
+                rig.Animate(dt,0.87f,true,0f,0f,0f,0f,0,false,0f,false,0f,false);
+            }
+            rig.Root.position=Vector3.zero;
+            rig.Animate(dt,0.87f,true,0f,0f,0f,0f,0,false,0f,false,0f,false);
         }
 
         static void AddSpot(Scene scene,string name,Vector3 pos,Vector3 lookAt,Color color,float intensity,float range,float angle)

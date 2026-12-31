@@ -1,3 +1,33 @@
+# v1.3.0 validation record — spring-driven procedural animation overhaul
+
+2026-12-31 (Asia/Shanghai), Tuanjie 1.9.3 / editor 2022.3.62t11, Windows x64 / Direct3D 11 / NVIDIA GeForce RTX 4060 Ti. Gameplay rules, collision, assets, camera, HUD and all 221 source checks / 238 smoke checks are unchanged from v1.2.0; this release replaces the procedural animation layer in `HeroRig.Animate` with a smoother, more flexible spring-driven system.
+
+## Implementation
+
+- `HeroRig` animation state is now a set of substepped damped springs (`Sp` struct: semi-implicit integration with <=10 substeps per frame, configurable omega/zeta) for legs, knees, feet, hips (x/height/yaw/roll/pitch), torso (pitch/yaw/roll), head (pitch/yaw/roll), both shoulders and elbows (3 axes each) and weapon sway. Follow-through, lag and small overshoot replace plain exponential lerps.
+- Motion is derived from the `Root` transform itself (forward/strafe velocity in root space, yaw rate, vertical fall speed; root jumps over 1.2 m/frame such as teleports/respawns are ignored). The public 14-argument `Animate(...)` signature is unchanged, so players, bots, preview and the hero-select stage all animate automatically.
+- Gait: signed-stride phase (backpedal reverses and shortens the stride), stride/knee amplitude blend with speed, knee phase lag (0.85 rad), heel/toe foot roll, pelvis yaw/roll + lateral weight shift, 2-per-step vertical bob, speed-proportional torso lean, step-synced shoulder bob, recoil distributed into torso/head/shoulders/elbows and weapon pitch.
+- Idle: breathing chest/shoulder rise, slow lateral weight shift with hip roll, head scanning (two incommensurate sines) and subtle weapon micro-sway; hero-select turntable shows living idle motion.
+- Air & landing: tuck pose blended by a spring air weight; on ground contact a velocity-scaled impulse drives a landing-dip spring (hips dip, torso/weapon pitch follow-through); jumps read as takeoff → tuck → landing recovery.
+- Banking: strafe velocity rolls/twists the torso and sweeps cloth sideways; yaw rate banks torso/head and lags the weapon (inertial sway); head counter-rotates to stay on aim.
+- Death: staged collapse over 0.55 s (accelerating fall to -86° pitch with 9° side roll) plus a damped bounce after impact; `SnapDeath`/`ResetDeath` updated to the new end pose and clear all spring state.
+- `HeroAssetImporter.Preview` now renders three states per hero — idle, forward jog (`<Hero>_run.png`) and right strafe (`<Hero>_strafe.png`) — advancing the rig while moving its root so velocity-derived drive engages (fixed a preview bug where the second `Camera.Render` wrote to the screen because `targetTexture` had been cleared).
+
+## Verification
+
+- **CheckSource**: 221 passed / 0 failed. **Editor build** (`Version="1.3.0"`, HUD badge v1.3.0): **Succeeded / 0 errors / 0 warnings / 381,045,364 bytes**.
+- **Standalone smoke**: **238 passed / 0 failed / 0 runtime errors or exceptions**, UTC 2026-12-31T13:21:14Z, 11 screenshots. Report: [Validation/smoke-report-v1300.json](Validation/smoke-report-v1300.json). Screenshots inspected: `gameplay_solo.png` shows Bulwark bots mid-stride (one leg forward, knee bent, torso leaning) and a downed hero in the new collapse pose; `select_*` frames keep the hero-select framing working with the new idle.
+- **Asset previews**: `Artifacts/HeroPreview/<Hero>{,_run,_strafe}.png` for all 5 heroes inspected — the jog frame shows a clear stride with bent trailing knee, forward torso lean (~7°) and swept cape; the strafe frame shows lateral banking with cloth sweep. Five run frames archived as `Docs/Images/herokit-v1300-<hero>-run.png`.
+- **Showcase capture**: `--frontline-preview` → 148 frames + 7 stills, 0 errors; `Tools/MakeFrontlineGif.py` (tag v1300) → `Docs/Images/frontline-v1300.gif` **13,671,565 bytes / 148 frames / 640×360 / 10 fps** + 10 documentation stills (co-op still inspected: Falcon mid-stride). Record: [Validation/frontline-preview-v1300.json](Validation/frontline-preview-v1300.json).
+- **Package** (`python Tools/PackageWindows.py --version 1.3.0`): `Builds/BigBattle-v1.3.0-Windows.zip`, **96,105,399 bytes / 137 entries**, CRC PASS; record [Validation/build-v130.json](Validation/build-v130.json); zipSHA256 `82b428eb029f96d05b0961b6ff3f841708e0db28fffe9d6ca814d7d888eefd2c`, runtimeAssemblySHA256 `5e9aef76a37dce27a03a60e6aaa7d13b0886de9c82a019ea0c6f426b69627e91`.
+
+## Known limits (v1.3.0)
+
+- Animation remains fully procedural (no mocap, no two-bone foot IK): feet can slide slightly during hard speed changes and strafing uses the running leg cycle with banking rather than a dedicated strafe-step. Rigid armor parts are not skinned; large joint bends are covered by spherical joint caps.
+- All previous v1.2.0 limits still apply (rigid kit style, ~381 MB player data, physical controller/TV/balance QA still manual).
+
+---
+
 # v1.2.0 validation record — Blender-authored hero armor & weapon kits
 
 2026-12-31 (Asia/Shanghai), Tuanjie 1.9.3 / editor 2022.3.62t11, Windows x64 / Direct3D 11 / NVIDIA GeForce RTX 4060 Ti. Gameplay rules, collision layout, camera, HUD and all 221 source checks / 238 smoke checks are unchanged from v1.1.0; this release swaps every hero/boss visual for Blender-authored rigid armor + weapon kits attached to the existing animated skeleton.
