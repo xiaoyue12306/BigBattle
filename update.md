@@ -550,3 +550,29 @@
 - 新增代码地图：`Runtime/Frontline/*`（Defs、RoguelikeDefs、FrontlineRun、PbrArt、HeroRig、HeroActor、HeroBot、ControlMatch、ArcticStationMap、FrontlineVfx、FrontlineSound、HeroCamera）、`Runtime/Visuals/CinematicPost.cs`、`Runtime/UI/{UiKit,FrontlineHud}.cs`、`Runtime/Diagnostics/{FrontlineChecks,FrontlineChecksPart2,FrontlinePreview}.cs`、`Runtime/Input/LocalInput.cs`、`Runtime/GameRoot.cs`、新着色器与 `Docs/FRONTLINE.md`；重写 README、DESIGN、VALIDATION、AGENTS；保留 CC0 `Resources/SoulVfx` 贴图与许可；清理旧 `Tools/Preview*`、`MakeRiftGif.py` 等（新增 `MakeFrontlineGif.py`）。
 - 未完成/需人工确认：实体 Xbox 手柄、第二键盘、电视可读性与帧率未实测（Windows 合并物理键盘输入流，无 Raw Input）；手柄/键盘 2 瞄准辅助只经输入注入和代码验证；Bot 与英雄/规则/36 卡/首领平衡未经真人试玩；仅支持 1–2 人本地协力，无对战模式、联网、装备或永久成长；程序化装甲模型和地图为原创硬表面写实风格，并非扫描级/商业 3A 资产；预览 GIF 与快进验收为 AI 驱动诊断。
 - 下一步：在实体手柄/双键盘/电视上组织双人试玩，采集帧率与手感反馈，按试玩调校 Bot 精度、占点节奏、首领与强化数值；后续可扩展额外英雄、战区事件、更多补给或 Raw Input 双键盘后端。
+
+## 2026-12-31 — v1.0.1 Blender 原创 BB-07 空投补给箱导入 Unity
+
+### 范围与方向
+
+- 按用户要求接通 Blender MCP 并完成一次从建模到 Unity 的完整资产管线演示：用 Blender 5.2.2 程序化建模原创空投补给箱 **BB-07**，烘焙 PBR 贴图导出 FBX，在团结 1.9.3 中导入为可复用 Prefab。版本号升至 **1.0.1**，运行时代码与场景未改动。
+
+### 本次实现
+
+- **Blender MCP 环境（本机，不入库）**：`mcp-for-blender` 2.7.1 通过 `uvx`（`%APPDATA%\Python\Python314\Scripts\uvx.exe`）以 user 作用域注册为 `blender` MCP 服务端；Blender 5.2.2（`E:\blender\blender.exe`）安装 `MCP for Blender` v2.12 插件（`%APPDATA%\Blender Foundation\Blender\5.2\scripts\addons\blender_mcp.py`，已在 userpref 启用），打开 Blender 即自动监听 `127.0.0.1:9876`。因 GitHub / astral.sh 被墙，uv 从 PyPI 安装。
+- **BB-07 模型与烘焙（本地 `Artifacts/BlenderDemo/`，gitignored）**：`SupplyCrate.blend` + `SupplyCrate_Preview.png`；37 个部件（倒角箱体/箱盖/顶板、橙色防撞角、握把、锁扣、散热格栅、青色发光条、六角信标 + 天线、3D 文字铭牌 BB-07 / AURORA-7 SUPPLY、状态灯、底脚）合并为单网格（8823 顶点 / 9116 三角面），Smart UV 展开后 Cycles 烘焙 2048 贴图：BaseColor、Emission（仅颜色）、切线空间 Normal（增强程序凹凸）、MaskMap（R 金属度 / G AO / B 0 / A 光滑度）。修复两处管线坑：Blender 5.2 的 AO 烘焙会乘世界颜色，需在白世界 + 隔离场景下烘；FBX 需 `bake_space_transform=True` + 三角化才能在 Unity 得到 Y 朝上、根节点零旋转、底面在 y=0 的网格。
+- **Unity 侧**：新增 `Assets/BigBattle/Models/SupplyCrate/`（`BB_SupplyCrate.fbx`、4 张 2048 PNG、`BB_SupplyCrate.mat` Standard 材质、`BB_SupplyCrate.prefab` 及全部 `.meta`）；新增 `Editor/SupplyCrateImporter.cs`（`Setup`：配置 NormalMap / 线性贴图导入器、Standard 材质 `_NORMALMAP` / `_EMISSION×1.4` / `_METALLICGLOSSMAP` / `_OcclusionMap`、FBX 材质重映射、保存 Prefab、批处理预览渲染；`Verify`：独立会话落盘引用校验；菜单 Tools/BigBattle）。
+- 文档：更新 README（v1.0.1、资产说明、新增 `Docs/Images/supplycrate-v101-unity.png`）、VALIDATION（v1.0.1 记录置顶）、FRONTLINE（实现地图与美术参数）、AGENTS（Blender 资产说明）、`ProjectBuilder.Version="1.0.1"`。
+
+### 验证与修复
+
+- 离线源码编译通过（Runtime + Editor-conditional + Editor），纯逻辑检查 **221 通过 / 0 失败**。
+- `SupplyCrateImporter.Setup`：`BB_SUPPLYCRATE_OK verts=8823 tris=9116 submeshes=1 bounds=(1.455, 1.460, 0.960) rootRot=(0,0,0) mat=BB_SupplyCrate shader=Standard`，四张贴图全部挂接；Unity 内预览渲染 `Docs/Images/supplycrate-v101-unity.png` 经人工检查（铭牌、发光条、法线颗粒、AO 与冷色布光正常）。
+- 独立编辑器会话 `SupplyCrateImporter.Verify`：`BB_SUPPLYCRATE_VERIFY_OK`，Prefab 网格 / 材质 / 四张纹理与 FBX 材质重映射均解析成功。
+- 团结 Windows x64 构建 **Succeeded / 0 errors / 0 warnings / 119,838,148 字节**（Version 1.0.1）；独立玩家验收 **238 通过 / 0 失败 / 0 异常**（UTC 2026-12-31T11:35:02Z，11 张截图，报告归档 `Docs/Validation/smoke-report-v101.json`）；便携包 `Builds/BigBattle-v1.0.1-Windows.zip` **41,351,819 字节 / 137 项 / CRC PASS**，记录 `Docs/Validation/build-v101.json`（zipSHA256 `cc419a2f…b31d`）。
+
+### 交接、限制与下一步
+
+- 补给箱目前是已导入的可复用 Prefab / 资产，**尚未被运行时场景引用**：`ControlMatch` 的空投补给仍使用程序化视觉；本版本构建体积与 v1.0.0 相同（zip 体积仅差 2 字节，来自压缩元数据）。
+- 未制作 LOD、碰撞体（后续可加 BoxCollider 近似）或二级 UV；材质仅适配内置 Standard 管线 + Linear 色彩空间；Blender 源文件与烘焙脚本留在 gitignored 的 `Artifacts/BlenderDemo/`，仓库以 FBX + 烘焙贴图为准。
+- 下一步：可把 `BB_SupplyCrate.prefab` 接入 `ControlMatch` 的空投舱 / 补给箱视觉（替换或叠加程序化模型），或继续用 Blender MCP 产出更多原创道具、掩体与武器资产。

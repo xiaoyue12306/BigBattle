@@ -1,3 +1,34 @@
+# v1.0.1 validation record — BB-07 supply crate Unity import
+
+2026-12-31 (Asia/Shanghai), Tuanjie 1.9.3 / editor 2022.3.62t11, Windows x64 / Direct3D 11 / NVIDIA GeForce RTX 4060 Ti. This update is asset-only: the runtime scene and all gameplay code are unchanged from v1.0.0.
+
+## Blender authoring and export (local tools, not committed)
+
+- Model: original **BB-07 supply crate**, built procedurally in Blender 5.2.2 LTS via the Blender MCP addon (`mcp-for-blender` 2.7.1, addon protocol 23). Source `.blend` and preview: `Artifacts/BlenderDemo/SupplyCrate.blend`, `Artifacts/BlenderDemo/SupplyCrate_Preview.png` (gitignored, local reference for regenerating textures).
+- Export: 37 crate parts (beveled hull, lid, accent plate, 4 orange bumpers, handles, latch, vent slats, emissive strips, hex beacon + antenna, label plate with 3D text, indicator dots) joined into one mesh, Smart UV unwrapped (2048 atlas), baked with Cycles CPU: BaseColor (albedo, metallic/emission neutralised for the pass), Emission (colour-only, strength normalised), tangent-space Normal (boosted procedural bump), and a packed MaskMap (R metallic, G ambient occlusion, B 0, A smoothness). Blender 5.2 multiplies AO bake by world colour, so AO was baked under a temporary white world with the crate isolated (mean 0.50, range 0–1; first pass read 0.04 and was discarded).
+- FBX: triangulated, tangents exported, `bake_space_transform=True` so Unity imports a Y-up mesh with identity root rotation and base at y=0. Blender bounds 1.455 × 0.959 × 1.460 m (X × depth × height).
+
+## Unity import and verification
+
+- Asset folder `Assets/BigBattle/Models/SupplyCrate/`: `BB_SupplyCrate.fbx` (670,380 bytes), `BB_SupplyCrate_BaseColor.png` (sRGB), `BB_SupplyCrate_Normal.png` (NormalMap importer), `BB_SupplyCrate_Emission.png` (sRGB), `BB_SupplyCrate_MaskMap.png` (linear, 2048² RGBA), `BB_SupplyCrate.mat` (Standard; `_NORMALMAP`, `_EMISSION` ×1.4, `_METALLICGLOSSMAP`, `_OcclusionMap`), `BB_SupplyCrate.prefab`, and every `.meta`. New editor tool `Assets/BigBattle/Editor/SupplyCrateImporter.cs` (`Tools/BigBattle/Import Supply Crate Asset` / `Verify`).
+- `SupplyCrateImporter.Setup` (batchmode): `BB_SUPPLYCRATE_OK verts=8823 tris=9116 submeshes=1 bounds=(1.455, 1.460, 0.960) mat=BB_SupplyCrate shader=Standard baseTex=BB_SupplyCrate_BaseColor normalTex=BB_SupplyCrate_Normal emissionTex=BB_SupplyCrate_Emission maskTex=BB_SupplyCrate_MaskMap`; `rootRot=(0.0, 0.0, 0.0)`, `rootScale=(1.00, 1.00, 1.00)`, mesh centre `(0.000, 0.730, 0.010)`; source `texture_size=2048x2048 normal_type=NormalMap mask_linear=True fbx_normals=Import fbx_tangents=CalculateMikk`. FBX importer remaps the embedded `BB_SupplyCrate` material to the external `.mat` (verified `fbxMat=BB_SupplyCrate`).
+- Fresh-session check `SupplyCrateImporter.Verify`: `BB_SUPPLYCRATE_VERIFY_OK prefab=BB_SupplyCrate verts=8823 tris=9116 bounds=(1.455, 1.460, 0.960) rootRot=(0.0, 0.0, 0.0) mat=BB_SupplyCrate shader=Standard fbxMat=BB_SupplyCrate textures=BB_SupplyCrate_BaseColor,BB_SupplyCrate_Normal,BB_SupplyCrate_Emission,BB_SupplyCrate_MaskMap`.
+- In-engine preview render (temporary scene, 3 directional lights, Standard shader) inspected: `Docs/Images/supplycrate-v101-unity.png` — front label/vent/latch, emissive strips, beacon ring and antenna tip, normal-map grain and AO all present under Linear colour space.
+
+## Build, smoke and packaging (v1.0.1)
+
+- **CheckSource** (`Tools/CheckSource.ps1`): Runtime, Editor-conditional Runtime and Editor C# compile; pure-logic checks **221 passed / 0 failed**.
+- **Editor build** (`Tools/Build.ps1` → `ProjectBuilder.Build`, `Version="1.0.1"`): `Artifacts/build-result.txt` **Succeeded / 0 errors / 0 warnings / 119,838,148 bytes** (unchanged because no asset is referenced by the scene yet).
+- **Standalone smoke** (`Tools/Smoke.ps1`): **238 passed / 0 failed / 0 runtime errors or exceptions**, UTC 2026-12-31T11:35:02Z, 11 screenshots. Report archived: [Validation/smoke-report-v101.json](Validation/smoke-report-v101.json).
+- **Package** (`python Tools/PackageWindows.py --version 1.0.1`): `Builds/BigBattle-v1.0.1-Windows.zip`, **41,351,819 bytes / 137 entries**, CRC PASS; record [Validation/build-v101.json](Validation/build-v101.json); zipSHA256 `cc419a2ff16c61d0ae3a1ec73cdaef3c2939bbe061c1ec94a8f66adccbecb31d`, exeSHA256 `2b0b27140664ec090e1bca4bea283311b09210f401190d1e8ddfab8bbf462123`, runtimeAssemblySHA256 `25d27cc1a638a60c25498209675d21a6982265c8f0256d253ddea612d6a073e6`.
+
+## Known limits (v1.0.1)
+
+- The crate is imported and ready as a reusable prefab but is **not referenced by the runtime scene yet**; supply drops still use procedural visuals. No collider, LOD or lightmap UVs were authored.
+- The Blender `.blend`, MCP helper scripts and bake scripts are local-only (gitignored `Artifacts/`); the committed FBX and baked 2048 maps are the source of truth in-repo. Only the Built-in Standard shader is targeted (no URP/HDRP variant).
+
+---
+
 # v1.0.0 validation record — ZERO FRONTLINE
 
 2026-12-30 (Asia/Shanghai), Tuanjie 1.9.3 / editor 2022.3.62t11, Windows x64 / Direct3D 11 / NVIDIA GeForce RTX 4060 Ti (shader level 50, shadows on). This record supersedes earlier v0.1–v0.14 validation docs in git history.

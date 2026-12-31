@@ -1,4 +1,4 @@
-# ZERO FRONTLINE — 规则、英雄、强化与实现手册（v1.0.0）
+# ZERO FRONTLINE — 规则、英雄、强化与实现手册（v1.0.1）
 
 本文件是 **BIGBATTLE: ZERO FRONTLINE（零度前线 · 冰渊行动）** 的完整规则与交接说明。所有内容为原创设计；没有使用任何《守望先锋》《永劫无间》《英雄联盟》的模型、贴图、音频或商标素材。
 
@@ -153,7 +153,8 @@
 | `Runtime/UI/UiKit.cs` + `FrontlineHud.cs` | IMGUI 工具库与全部界面：英雄选择、分屏 HUD、世界标记、雷达、目标条、名单、击杀播报、准星、阵亡卡、倒计时、回合结算、暂停、选牌、结算 |
 | `Runtime/Diagnostics/FrontlineChecks*.cs` | `--smoke-test` 引擎验收：238 项检查 + 11 张截图 + report.json |
 | `Runtime/Diagnostics/FrontlinePreview.cs` | `--frontline-preview` 实时展示捕获：148 帧 + 7 张静帧 |
-| `Editor/ProjectBuilder.cs` | 版本 1.0.0、播放器设置、自定义着色器 Always Included、重建场景与 Windows x64 构建、Artifacts/build-result.txt（首行结果） |
+| `Editor/ProjectBuilder.cs` | 版本 1.0.1、播放器设置、自定义着色器 Always Included、重建场景与 Windows x64 构建、Artifacts/build-result.txt（首行结果） |
+| `Editor/SupplyCrateImporter.cs` + `Assets/BigBattle/Models/SupplyCrate/` | Blender 原创 BB-07 空投补给箱的 Unity 导入：贴图/模型导入器设置、Standard 材质、Prefab、落盘校验与预览渲染（菜单 Tools/BigBattle） |
 | `Tools/CheckSource.ps1` + `Tools/Checks/SourceChecks.cs` | 离线编译 Runtime（普通 / UNITY_EDITOR）+ Editor，并运行 221 项纯逻辑检查 |
 | `Tools/Build.ps1` / `Tools/Smoke.ps1` / `Tools/PackageWindows.py` / `Tools/MakeFrontlineGif.py` | 构建、独立验收、打包校验、GIF/文档图生成 |
 
@@ -164,6 +165,7 @@
 - **PBR 材质**：`RealisticPbr` 使用内置 Standard 光照的 GGX + 反射探针（自定义运行时立方体贴图约 48px/面，从程序天空与太阳生成），并叠加三频噪声色差、竖向拉丝、污渍磨损、法线朝上表面积雪、可选黄黑警示条纹和呼吸式 HDR 自发光；`RealisticGround` 专用程序地面；`HoloShield` 为六边形网格 + 扫描线 + 边缘 Fresnel + 受击闪白（屏障/能量门/暗域墙复用，但暗域用圆柱网格）。材质与网格按参数缓存于 `PbrArt`，生命周期内复用，退出/销毁时统一释放。
 - **天气**：191→160/秒（暴风雪 460、终局 250）细小雪花（`SpriteAlpha` + CC0 `circle_02` 贴图）+ 低空雪雾（`smoke_04` 贴图），随规则改变雾密度、太阳强度/色温、环境取暖冷调与降雪量。
 - **英雄模型**：Falcon（白/钴蓝、喷气背包双推进器、后掠盔冠、半披风、脉冲步枪）；Bulwark（橙/钢灰、厚重肩甲、胸口反应堆圆环、双排气管背包、MK-IV 三管等离子机炮）；Lumen（白/青绿、头后发光双环、医疗背包 + 悬浮生物球 + 双罐、白大褂尾摆、发射器环炮）；Vesper（石墨/紫、连帽盔 + 青色刃形面罩、呼吸滤罐、后背刀鞘、长围巾、双臂青色刃鳍、双联脉冲弩）；Warden（1.58 倍骨架 + 深蓝钢甲、冰晶冠/肩晶/背晶、发光核心、巨型双联冰炮）。所有配色来自角色定义或 Boss 专用材质。
+- **Blender 原创资产（v1.0.1）**：`Assets/BigBattle/Models/SupplyCrate/BB_SupplyCrate.prefab` 为 Blender 5.2 建模、Cycles 烘焙 2048 贴图（BaseColor / Normal / Emission / MaskMap）的 BB-07 空投补给箱（单网格 8823 顶点 / 9116 三角面，Y 朝上、底面在 y=0，Standard 材质 + `BB_SupplyCrate.mat`）；同一目录含 FBX 与四张 PNG 及全部 `.meta`。可通过菜单 Tools/BigBattle 的 Import / Verify 重新生成并校验。当前版本仅作为可复用资产入库，运行时空投补给仍使用程序化视觉。
 
 ## 11. 验证、性能与限制
 
