@@ -13,6 +13,7 @@ namespace BigBattle
         public float S=1f, B=1f, BaseHipsY=.95f, GunLength=.5f;
         public bool IsBoss;
         public readonly List<Transform> Cloth=new List<Transform>();
+        public readonly Dictionary<string,Transform> Attach=new Dictionary<string,Transform>();
         readonly List<Vector3> clothBase=new List<Vector3>();
         sealed class Extra { public Transform t; public Vector3 basePos; public Vector3 baseEuler; public Vector3 spin; public float bobAmp,bobSpeed,phase; }
         readonly List<Extra> extras=new List<Extra>();
@@ -97,7 +98,47 @@ namespace BigBattle
             r.LegL=Node("LegL",r.Hips,new Vector3(-.12f*S*B,-.03f*S,0));
             r.KneeL=Node("KneeL",r.LegL,new Vector3(0,-.44f*S,0));
             r.FootL=Node("FootL",r.KneeL,new Vector3(0,-.43f*S,0));
+            r.Attach["Hips"]=r.Hips;r.Attach["Torso"]=r.Torso;r.Attach["Head"]=r.Head;
+            r.Attach["ShoulderR"]=r.ShoulderR;r.Attach["ElbowR"]=r.ElbowR;r.Attach["HandR"]=r.HandR;
+            r.Attach["ShoulderL"]=r.ShoulderL;r.Attach["ElbowL"]=r.ElbowL;r.Attach["HandL"]=r.HandL;
+            r.Attach["WeaponRoot"]=r.WeaponRoot;
+            r.Attach["LegR"]=r.LegR;r.Attach["KneeR"]=r.KneeR;r.Attach["FootR"]=r.FootR;
+            r.Attach["LegL"]=r.LegL;r.Attach["KneeL"]=r.KneeL;r.Attach["FootL"]=r.FootL;
             return r;
+        }
+
+        // Attaches the Blender-authored armor/weapon kit (Resources/Heroes/<Hero>/<Hero>) to the animated joints
+        // and hides the procedural placeholder parts. Parts are authored in attach-local space.
+        static void ApplyBlenderKit(HeroRig r)
+        {
+            if(r.Root==null)return;
+            var prefab=Resources.Load<GameObject>("Heroes/"+r.Hero+"/"+r.Hero);
+            if(prefab==null)return;
+            var kit=Object.Instantiate(prefab,r.Root);
+            kit.name="BlenderKit";
+            var kitParts=new HashSet<GameObject>();
+            foreach(var mf in kit.GetComponentsInChildren<MeshFilter>(true))
+            {
+                string nm=mf.name;int sep=nm.IndexOf("__",System.StringComparison.Ordinal);
+                if(sep<0)continue;
+                string attach=nm.Substring(0,sep);
+                if(!r.Attach.TryGetValue(attach,out var target)||target==null)continue;
+                var tr=mf.transform;
+                tr.SetParent(target,false);
+                tr.localPosition=Vector3.zero;tr.localRotation=Quaternion.identity;tr.localScale=Vector3.one;
+                var mr=tr.GetComponent<MeshRenderer>();
+                if(mr!=null){mr.shadowCastingMode=ShadowCastingMode.On;mr.receiveShadows=true;}
+                kitParts.Add(tr.gameObject);
+            }
+            Object.Destroy(kit);
+            var all=r.Root.GetComponentsInChildren<MeshRenderer>(true);
+            for(int i=0;i<all.Length;i++)
+            {
+                var mr=all[i];
+                if(mr==null||mr.gameObject.name=="BlobShadow"||kitParts.Contains(mr.gameObject))continue;
+                mr.gameObject.SetActive(false);
+                Object.Destroy(mr.gameObject);
+            }
         }
 
         static void BuildBaseBody(HeroRig r,Mats m,bool heavy,Color? chestCore=null)
@@ -341,7 +382,7 @@ namespace BigBattle
         }
         public Vector3 MuzzlePosition=>Muzzle!=null?Muzzle.position:Root.position+Vector3.up;
 
-        static void AddCloth(HeroRig r,Transform parent,Vector3 pos,Vector3 baseEuler,int count,float segLen,float w,float thick,Material mat,Material trim=null,bool alternate=false)
+        static void AddCloth(HeroRig r,Transform parent,Vector3 pos,Vector3 baseEuler,int count,float segLen,float w,float thick,Material mat,Material trim=null,bool alternate=false,int clothOffset=0)
         {
             Transform cur=Node("ClothRoot",parent,pos,baseEuler);
             for(int i=0;i<count;i++)
@@ -350,7 +391,7 @@ namespace BigBattle
                 var seg=Node("Cloth"+i,cur,i==0?Vector3.zero:new Vector3(0,-segLen*r.S,0),segEuler);
                 Box(seg,"ClothMesh",new Vector3(w*r.S*(1f-i*.08f),segLen*r.S,thick*r.S),thick*r.S*.4f,mat,new Vector3(0,-segLen*r.S*.5f,0));
                 if(trim!=null)Box(seg,"ClothTrim",new Vector3(w*r.S*.16f,segLen*r.S*.94f,thick*r.S*.8f),thick*r.S*.25f,trim,new Vector3((alternate?1:-1)*w*r.S*.38f,-segLen*r.S*.5f,0));
-                r.Cloth.Add(seg);r.clothBase.Add(segEuler);
+                r.Cloth.Add(seg);r.clothBase.Add(segEuler);r.Attach["Cloth"+(clothOffset+i)]=seg;
                 cur=seg;
             }
         }
@@ -402,6 +443,7 @@ namespace BigBattle
             r.GunLength=.72f;r.Muzzle.localPosition=new Vector3(0,.03f,.74f);
             // Lean silhouette tweaks.
             r.Torso.localScale=new Vector3(1.02f,1f,1f);
+            ApplyBlenderKit(r);
             return r;
         }
 
@@ -499,6 +541,7 @@ namespace BigBattle
                 Box(w,"GlowStripL",new Vector3(.02f,.03f,.24f),.008f,m.accent,new Vector3(-.155f,.08f,.2f));
                 r.GunLength=.82f;r.Muzzle.localPosition=new Vector3(0,.02f,.84f);
             }
+            ApplyBlenderKit(r);
             return r;
         }
 
@@ -529,8 +572,9 @@ namespace BigBattle
             Tor(orb,"OrbRing",.105f,.011f,PbrArt.Pbr(new Color(.55f,.62f,.66f),.55f,.5f,0,0,1.2f,new Color(.25f,1f,.82f),6f,.05f,.1f),Vector3.zero,new Vector3(28,0,20),22,6,false);
             AddExtra(r,orb,new Vector3(0,80,30),.02f,1.8f,.8f);
             // White coat tails.
-            AddCloth(r,r.Hips,new Vector3(.115f,.09f,-.115f),new Vector3(22,0,7),3,.25f,.16f,.03f,m.white,m.accentSoft,false);
-            AddCloth(r,r.Hips,new Vector3(-.115f,.09f,-.115f),new Vector3(22,0,-7),3,.25f,.16f,.03f,m.white,m.accentSoft,false);
+            AddCloth(r,r.Hips,new Vector3(.115f,.09f,-.115f),new Vector3(22,0,7),3,.25f,.16f,.03f,m.white,m.accentSoft,false,0);
+            AddCloth(r,r.Hips,new Vector3(-.115f,.09f,-.115f),new Vector3(22,0,-7),3,.25f,.16f,.03f,m.white,m.accentSoft,false,3);
+            r.Attach["Halo"]=halo;r.Attach["Orb"]=orb;
             Box(r.Hips,"FrontApron",new Vector3(.19f,.3f,.035f),.015f,m.white,new Vector3(0,-.1f,.13f),new Vector3(6,0,0));
             Box(r.Hips,"ApronTrim",new Vector3(.045f,.28f,.025f),.008f,m.accentSoft,new Vector3(0,-.1f,.15f),new Vector3(6,0,0));
             // Helmet details: halo horns/headset.
@@ -558,6 +602,7 @@ namespace BigBattle
             Box(w,"EmitterScreen",new Vector3(.06f,.035f,.08f),.01f,m.dark,new Vector3(0,.11f,.05f));
             Box(w,"EmitterScreenGlow",new Vector3(.042f,.02f,.012f),.004f,m.accent,new Vector3(0,.11f,.092f));
             r.GunLength=.55f;r.Muzzle.localPosition=new Vector3(0,.02f,.52f);
+            ApplyBlenderKit(r);
             return r;
         }
 
@@ -621,6 +666,7 @@ namespace BigBattle
             Box(w,"CasterMag",new Vector3(.055f,.12f,.07f),.018f,m.secondary,new Vector3(0,-.08f,.13f),new Vector3(10,0,0));
             Box(w,"CasterGlow",new Vector3(.02f,.02f,.16f),.006f,m.accent,new Vector3(.057f,.055f,.17f));
             r.GunLength=.67f;r.Muzzle.localPosition=new Vector3(0,.02f,.68f);
+            ApplyBlenderKit(r);
             return r;
         }
     }

@@ -1,3 +1,37 @@
+# v1.2.0 validation record — Blender-authored hero armor & weapon kits
+
+2026-12-31 (Asia/Shanghai), Tuanjie 1.9.3 / editor 2022.3.62t11, Windows x64 / Direct3D 11 / NVIDIA GeForce RTX 4060 Ti. Gameplay rules, collision layout, camera, HUD and all 221 source checks / 238 smoke checks are unchanged from v1.1.0; this release swaps every hero/boss visual for Blender-authored rigid armor + weapon kits attached to the existing animated skeleton.
+
+## Blender authoring (local tools, not committed)
+
+- 5 original kits modelled procedurally in Blender 5.2.2 LTS through the Blender MCP addon (`mcp-for-blender` 2.7.1), each assembled from primitive hard-surface parts (bevelled boxes, cylinders, spheres, tori, crystal cones, cloth panels), split into named `<Joint>__<Part>` groups, Smart-UV unwrapped as one proxy mesh, Cycles CPU baked to a single 2048² atlas (BaseColor / colour-only Emission / tangent Normal / packed MaskMap R-metal G-AO A-smoothness), then exported as separate FBX nodes in joint-local space (`bake_space_transform=True`).
+- Part / triangle counts (Unity import log `Artifacts/heroes-import.log`): Falcon 37 parts / 9,652 tris; Bulwark 41 / 11,616; Lumen 45 / 11,292; Vesper 49 / 10,264; Warden 47 / 11,376. Attach prefixes used: skeleton joints (Hips/Torso/Head/Shoulder/Elbow/Hand/WeaponRoot/Leg/Knee/Foot R/L), cloth segments `Cloth0..5` (Falcon cape 3, Lumen twin coat tails 6, Vesper scarf 4) and extras `Halo`/`Orb` (Lumen), authored in attach-local space.
+- Kits include hero-specific equipment: Falcon swept crest + antenna + jet pack with twin thruster glows + waist cape + VK-9 pulse rifle (white shell, barrel/brake, scope, magazine, cyan rails); Bulwark brow/face guard/respirator + amber reactor ring + power pack with exhaust stacks + hazard pauldron plates + MK-IV triple-barrel plasma repeater (three barrels, steel shrouds, glowing core, drum); Lumen halo ring/ticks + med-pack with glowing cross + canisters + floating bio orb + twin white coat tails + biotic emitter (ring, core, fins, tank, screen); Vesper hood shell + glowing blade visor + filters + hood fins + violet V-chest/diamond core + sheath/kunai + tasset plates + forearm blade fins + 4-segment scarf + twin pulse caster (prongs, bow arms, glowing tips); Warden crystal crown (5) + shoulder/back crystal clusters (6+6) + heavy slabs + giant twin-barrel ice cannon (long barrels, coils, glowing muzzles, drum).
+- Blender source scripts stay local under gitignored `Artifacts/BlenderDemo/HeroScripts/` (`hero_lib.py` bake pipeline, `hero_props.py` builders, `run_hero.py`).
+
+## Unity integration and verification
+
+- `Assets/BigBattle/Resources/Heroes/<Hero>/`: FBX + 4 PNGs + Standard `.mat` (`_NORMALMAP`, `_EMISSION` ×2.0, `_METALLICGLOSSMAP`, `_OcclusionMap` sharing the MaskMap) + `.prefab`. `HeroAssetImporter.Setup`: 5 `HERO_IMPORT_OK`; fresh-session `Verify`: `HERO_VERIFY_SUMMARY fails=0 heroes=5` (each ≥29 parts, all attach prefixes valid, material/textures resolved, `Artifacts/heroes-verify.log`).
+- `HeroRig`: skeleton creation unchanged; new `Attach` registry + `ApplyBlenderKit` instantiate the kit prefab, reparent each `<Joint>__<Part>` mesh under its animated joint with zero local offset (parts are authored in attach-local space), then disable/destroy the procedural placeholder renderers (BlobShadow kept). Cloth chains, Halo/Orb extras, WeaponRoot aim orientation, Muzzle positions, afterimage ghosts (clone Rig.Visual) and hero-select turntable all continue to work through the same transforms.
+- Editor preview renders (`HeroAssetImporter.Preview`, 3/4 hero-select framing) inspected for all five heroes: `Docs/Images/herokit-v1200-{falcon,bulwark,lumen,vesper,warden}.png` (also in `Artifacts/HeroPreview/`). Preview iterations fixed: Warden crown/shoulder/back crystals offset double-scaled by S (floating ~1 m above the head) → offsets rebuilt in S-units; Vesper chest glow reduced; preview camera rotated 3/4 and lights raised.
+- Real-game smoke screenshots inspected: hero-select frames for Vesper/Bulwark/Falcon show kits lit by the night courtyard with bloom, and the split-screen boss round shows Warden's crystal crown/cannon and both players' new kits at gameplay distance; all 11 render checks passed.
+
+## Build, smoke, showcase and packaging (v1.2.0)
+
+- **CheckSource**: 221 passed / 0 failed.
+- **Editor build** (`ProjectBuilder.Version="1.2.0"`, HUD badge v1.2.0): **Succeeded / 0 errors / 0 warnings / 381,041,268 bytes** (growth from 5 hero 2048² texture sets + meshes).
+- **Standalone smoke**: **238 passed / 0 failed / 0 runtime errors or exceptions**, UTC 2026-12-31T12:47:55Z, 11 screenshots; rig checks `rig <Hero> parts>28` pass with kit renderers (38/42/46/50/48 renderers incl. BlobShadow). Report: [Validation/smoke-report-v1200.json](Validation/smoke-report-v1200.json).
+- **Showcase capture**: `--frontline-preview` → 148 frames + 7 stills, 0 errors; `Tools/MakeFrontlineGif.py` (tag v1200) → `Docs/Images/frontline-v1200.gif` **13,894,402 bytes / 148 frames / 640×360 / 10 fps** + 10 documentation stills. Record: [Validation/frontline-preview-v1200.json](Validation/frontline-preview-v1200.json).
+- **Package** (`python Tools/PackageWindows.py --version 1.2.0`): `Builds/BigBattle-v1.2.0-Windows.zip`, **96,103,717 bytes / 137 entries**, CRC PASS; record [Validation/build-v120.json](Validation/build-v120.json); zipSHA256 `15283331f1a70f7f52b19df18a62c3f1b3642a7e56fab07135b253ddee019f6f`, runtimeAssemblySHA256 `ec15a783cd308ea1d08557a3ec25ff1a9a503934da0efa24fdcb88b8eb7ec737`.
+
+## Known limits (v1.2.0)
+
+- Hero kits are rigid articulated armor parts (no skeletal skinning/deformation on the parts themselves; joints are covered by spherical caps); silhouettes are stylized hard-surface "action-figure" armor, not scanned humans. Total player data is now ~381 MB (garden + hero 2048² atlases).
+- Blender `.blend`/scripts for hero kits remain local-only under gitignored `Artifacts/BlenderDemo/`; the committed FBX + baked maps + prefabs are the source of truth.
+- Physical controller / dual-keyboard / TV-performance checks and human balance testing remain pending as in v1.0.
+
+---
+
 # v1.1.0 validation record — JADE TERRACE garden arena (Blender-authored visual overhaul)
 
 2026-12-31 (Asia/Shanghai), Tuanjie 1.9.3 / editor 2022.3.62t11, Windows x64 / Direct3D 11 / NVIDIA GeForce RTX 4060 Ti. Gameplay rules, collision layout (bounds, spawns, 18 symmetric obstacles, ray planes) and all 221 source checks / 238 smoke checks are unchanged from v1.0.x; this release replaces every arena visual and the weather/sky/ground presentation with an original moonlit Chinese garden tower courtyard.

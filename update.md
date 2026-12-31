@@ -602,3 +602,28 @@
 - 新增 15 件道具使玩家数据从 120MB 增至 294MB（主要来自多套 2048² 贴图）；背景道具（宝塔/亭/峰林/石桥/竹丛）无碰撞体与 LOD（竞技场碰撞仍由未变的 18 个 Obstacle AABB 驱动）。Blender 源文件与烘焙脚本仅保留在本机 gitignored `Artifacts/BlenderDemo/`。
 - 实体手柄/第二键盘/电视性能与平衡试玩仍待人工验证（同 v1.0 遗留项）。
 - 下一步：真人试玩评估夜景亮度/可读性与帧率（如 294MB 需瘦身可将部分 2048 贴图降至 1024 或合并图集）；后续可把英雄/武器也切换为 Blender 高模资产，或为宝塔/宝顶补充 LOD 与碰撞以支持更多玩法。
+
+## 2026-12-31 — v1.2.0 5 套 Blender 原创英雄装甲与武器部件包（雷隼/磐石/极光/夜刃/冰渊巨像）
+
+### 范围与方向
+
+- 按用户选择「重做英雄武器」：用 Blender 5.2（MCP 驱动）为全部 4 名英雄与首领「冰渊巨像」各制作一套原创刚性装甲+武器部件包（共 219 个部件 / 约 5.4 万三角面，5 套 2048² 烘焙图集），挂载到既有程序化骨架与全套动画上，替换原先的圆角方块占位模型；玩法、碰撞、镜头、HUD、221 项源码检查与 238 项冒烟验收逻辑完全不变。
+
+### 本次实现
+
+- **Blender 5 套英雄部件包**（程序化 bpy 建模 → 按 `<关节>__<部件>` 分组 → 代理网格共享图集 Smart UV → Cycles 烘焙 BaseColor/Emission/Normal/MaskMap → 分部件 FBX）：`Falcon` 37 件（后掠盔冠+天线+喷气背包双推进器+腰侧披风 3 段+VK-9 脉冲步枪：白壳/枪管/制退器/瞄准镜/弹匣/青色导轨）；`Bulwark` 41 件（眉檐+面甲+双滤罐呼吸器、琥珀反应堆环、双排气管动力背包、警示肩板、MK-IV 三管等离子机炮：三枪管/钢护环/发光核心/弹鼓）；`Lumen` 45 件（头后光环环+刻度、医疗背包十字+双罐、悬浮生物球+环、白色双衣摆 6 段、生物光束发射器：环/核心/三鳍/储罐/屏幕）；`Vesper` 49 件（兜帽壳+青色刃形面罩+滤罐+兜帽鳍、紫罗兰 V 胸甲+菱形核心、背鞘双苦无、腰甲、前臂刃鳍、4 段围巾、双联脉冲弩：双叉/弓臂/发光尖端/弦）；`Warden` 47 件（五枚冰晶王冠+双肩背冰晶丛、重型胸甲/动力包/排气管、巨型双联冰炮：长枪管/线圈/发光炮口/弹鼓）。
+- **Unity 接入**：新增 `Editor/HeroAssetImporter.cs`（`Setup` 建 Standard 材质 `_EMISSION×2.0` / Prefab / 贴图导入设置；`Verify` 校验部件数≥29、挂载点合法、四贴图；`Preview` 英雄选择机位渲染 5 张预览到 `Artifacts/HeroPreview/`）；`HeroRig` 新增 `Attach` 关节/布料段/光环/光球注册表、`AddCloth` 偏移参数与 `ApplyBlenderKit`：实例化 `Resources/Heroes/<Hero>/<Hero>` 预制体，把每个 `<关节>__<部件>` 网格以零局部偏移挂到对应动画关节（部件按挂载局部空间制作），并停用/销毁程序化占位件（保留 BlobShadow）；原程序化模型保留为无资源回退。布料链、光环/光球浮动、武器瞄准朝向、Muzzle 位置、残影克隆与英雄选择转台全部沿用原变换自动生效。
+- 版本升至 **1.2.0**（`ProjectBuilder.Version`、HUD 徽标 v1.2.0、`MakeFrontlineGif.py` 输出 tag v1200）。
+- 文档：README、DESIGN、FRONTLINE、VALIDATION、AGENTS 全面更新；新增 `Docs/Images/frontline-v1200.gif` + 10 张 v1200 实机静帧 + 5 张 `herokit-v1200-*.png` 预览图、`Docs/Validation/{smoke-report-v1200,frontline-preview-v1200,build-v120}.json`。
+
+### 验证与修复
+
+- `HeroAssetImporter.Setup` 5 套全部 `HERO_IMPORT_OK`（37/41/45/49/47 部件，9.6k–11.6k 三角面）；独立会话 `Verify`：`HERO_VERIFY_SUMMARY fails=0 heroes=5`。预览迭代修复：Warden 冰晶位置偏移被重复乘 S 导致悬空 → 重算偏移重烘；Vesper 胸口发光块过大 → 缩小重烘；预览相机加 3/4 旋转与提亮灯光。
+- 离线源码编译通过，纯逻辑检查 **221 通过 / 0 失败**；团结 Windows x64 构建 **Succeeded / 0 errors / 0 warnings / 381,041,268 字节**（Version 1.2.0）；独立玩家验收 **238 通过 / 0 失败 / 0 异常**（UTC 2026-12-31T12:47:55Z，11 张截图；rig 检查 `parts>28` 以部件渲染器 38/42/46/50/48 全部通过），实机截图经人工检查（夜刃/磐石/雷隼英雄选择、分屏首领战中的冰晶巨像与新英雄）；展示录制 148 帧 + 7 静帧 0 异常，GIF `frontline-v1200.gif` 13,894,402 字节；便携包 `Builds/BigBattle-v1.2.0-Windows.zip` **96,103,717 字节 / 137 项 / CRC PASS**（`Docs/Validation/build-v120.json`）。
+
+### 交接、限制与下一步
+
+- 英雄部件为刚性装甲件（非蒙皮变形网格；关节由球形关节罩衔接），风格为原创硬表面「可动人偶」装甲而非扫描级写实角色；玩家数据增至约 381MB（庭院 15 件 + 英雄 5 套 2048² 图集），如需瘦身可降 1024 或合并图集。
+- Blender 英雄建模脚本留在本机 gitignored `Artifacts/BlenderDemo/HeroScripts/`（`hero_lib.py`/`hero_props.py`/`run_hero.py`），仓库以 FBX + 烘焙贴图 + Prefab 为准。
+- 实体手柄/第二键盘/电视性能与平衡试玩仍待人工验证（同 v1.0 遗留项）。
+- 下一步：真人试玩检查新英雄在实战距离/夜景光照下的辨识度与 381MB 体积取舍；后续可用 Blender 继续产出更多武器皮肤、命中/爆炸模型或场景互动道具。

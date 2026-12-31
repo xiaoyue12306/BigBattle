@@ -1,4 +1,4 @@
-# ZERO FRONTLINE — 规则、英雄、强化与实现手册（v1.1.0）
+# ZERO FRONTLINE — 规则、英雄、强化与实现手册（v1.2.0）
 
 本文件是 **BIGBATTLE: ZERO FRONTLINE（零度前线 · 冰渊行动）** 的完整规则与交接说明。所有内容为原创设计；没有使用任何《守望先锋》《永劫无间》《英雄联盟》的模型、贴图、音频或商标素材。
 
@@ -142,7 +142,7 @@
 | `Runtime/Frontline/HeroActor.cs` | 英雄实体：移动/跳跃/冲刺、武器、4 套技能/终极、Boss 行为、伤害/护甲/护盾/治疗、36 强化挂钩、受击/招架/燃烧/眩晕/减速、魂灯、拾取效果、动画驱动 |
 | `Runtime/Frontline/HeroBot.cs` | 真实 `HeroCommand` 驱动 AI：目标选择与反应延迟、角色定位/交战距离、绕点/卡住脱困、辅助治疗目标选择、技能/终极决策、首领炮击与走位 |
 | `Runtime/Frontline/ControlMatch.cs` | 对局管理：出场名单与出生、逐帧 tick、友军分离、魂灯与重生、弹道/追踪/火箭/纳米罐更新、屏障碰撞与生命周期、治疗区、空投、暗域墙与扣血、占点计分、回合结束、击杀播报/命中标记/公告/镜头震动回调、天气点状态 |
-| `Runtime/Frontline/HeroRig.cs` | 程序化英雄/首领硬表面建模（约 40–60 件）、层级骨架、待机/行走/瞄准/后坐/装填/施法/冲刺/受击/死亡倒地程序动画、披风/围巾/光环/能量球浮动 |
+| `Runtime/Frontline/HeroRig.cs` | 层级骨架与全套程序动画（待机/行走/瞄准/后坐/装填/施法/冲刺/受击/阵亡倒地、布料链、光环/光球浮动、残影配合）；v1.2.0 起 `ApplyBlenderKit` 加载 Blender 原创英雄部件包（`Resources/Heroes/<Hero>/<Hero>`，按 `<关节>__<部件>` 零偏移挂到对应关节并隐藏程序化占位件），程序化模型保留为回退 |
 | `Runtime/Frontline/PbrArt.cs` | 共享 PBR 材质与程序网格缓存（圆角盒/椭球/圆柱/圆锥/圆环/面板/地面）、庭院地面材质 `GardenGroundMat`、昼夜反射立方体贴图、天气/粒子/特效材质、显式资源所有权与清理 |
 | `Runtime/Frontline/ArcticStationMap.cs` | 玉霄庭院 JADE TERRACE 竞技场：Blender 庭院道具实例化（18 个对称掩体按碰撞盒贴合、粉墙/牌坊/宝塔/亭/月洞门/石桥/峰林/竹丛/灯柱）、月光/灯笼补光与夜景天空、夜明珠金环、出生点与全息闸门、花瓣与萤火虫、规则氛围调整；移动碰撞/射线/视线查询与 v1.0 完全一致 |
 | `Runtime/Frontline/GardenArt.cs` | 庭院 Prefab 加载缓存（`Resources/Garden/<Name>/<Name>`）、实例化与碰撞盒贴合（`Fit`：支持旋转 90° 与非均匀缩放）、清理 |
@@ -154,9 +154,10 @@
 | `Runtime/UI/UiKit.cs` + `FrontlineHud.cs` | IMGUI 工具库与全部界面：英雄选择、分屏 HUD、世界标记、雷达、目标条、名单、击杀播报、准星、阵亡卡、倒计时、回合结算、暂停、选牌、结算 |
 | `Runtime/Diagnostics/FrontlineChecks*.cs` | `--smoke-test` 引擎验收：238 项检查 + 11 张截图 + report.json |
 | `Runtime/Diagnostics/FrontlinePreview.cs` | `--frontline-preview` 实时展示捕获：148 帧 + 7 张静帧 |
-| `Editor/ProjectBuilder.cs` | 版本 1.1.0、播放器设置、自定义着色器 Always Included、重建场景与 Windows x64 构建、Artifacts/build-result.txt（首行结果） |
+| `Editor/ProjectBuilder.cs` | 版本 1.2.0、播放器设置、自定义着色器 Always Included、重建场景与 Windows x64 构建、Artifacts/build-result.txt（首行结果） |
 | `Editor/SupplyCrateImporter.cs` + `Assets/BigBattle/Models/SupplyCrate/` | Blender 原创 BB-07 空投补给箱的 Unity 导入：贴图/模型导入器设置、Standard 材质、Prefab、落盘校验与预览渲染（菜单 Tools/BigBattle） |
 | `Editor/GardenAssetImporter.cs` + `Assets/BigBattle/Resources/Garden/` | Blender 庭院道具包（15 件）的 Unity 导入：贴图/模型导入器设置、Standard 材质（BaseColor/Normal/Emission×1.5/MaskMap）、Prefab、落盘校验（`Verify`）与 5 视角编辑器预览渲染（`Preview`，Artifacts/GardenPreview）；菜单 Tools/BigBattle/Garden Assets |
+| `Editor/HeroAssetImporter.cs` + `Assets/BigBattle/Resources/Heroes/` | v1.2.0 Blender 英雄装甲+武器部件包（5 套）：贴图/模型导入设置、Standard 材质（Emission ×2.0）、Prefab、`Verify` 落盘校验（部件数≥29、挂载点合法、四贴图）、`Preview` 英雄选择机位渲染（Artifacts/HeroPreview） |
 | `Tools/CheckSource.ps1` + `Tools/Checks/SourceChecks.cs` | 离线编译 Runtime（普通 / UNITY_EDITOR）+ Editor，并运行 221 项纯逻辑检查 |
 | `Tools/Build.ps1` / `Tools/Smoke.ps1` / `Tools/PackageWindows.py` / `Tools/MakeFrontlineGif.py` | 构建、独立验收、打包校验、GIF/文档图生成 |
 
@@ -166,8 +167,8 @@
 - **掩体布局**（180° 中心对称，全部进入碰撞与射线系统；碰撞数据与 v1.0 完全一致，仅外观换成 Blender 道具）：4 面 `PalaceWall` 宫墙照壁、8 段 `StoneBalustrade` 汉白玉栏板、2 座 3.37 米 `StoneLantern` 石灯笼塔、2 组 `GiftCrates` 朱漆贡箱堆、4 座 `ScholarRock` 太湖石假山 = 18 个掩体；另有 4 座发光石莲灯柱标记 8.5 米半径、2 座朱漆补给出货台、中央 6.3 米石座与悬浮「夜明珠」金环（原反应堆位置，动态环/点环/光柱逻辑不变）。
 - **PBR 材质**：`RealisticPbr` 使用内置 Standard 光照的 GGX + 反射探针（自定义运行时立方体贴图约 48px/面，从程序天空与太阳生成），并叠加三频噪声色差、竖向拉丝、污渍磨损、法线朝上表面积雪、可选黄黑警示条纹和呼吸式 HDR 自发光；`RealisticGround` 专用程序地面；`HoloShield` 为六边形网格 + 扫描线 + 边缘 Fresnel + 受击闪白（屏障/能量门/暗域墙复用，但暗域用圆柱网格）。材质与网格按参数缓存于 `PbrArt`，生命周期内复用，退出/销毁时统一释放。 庭院模式另用 `RealisticGround` `_Garden` 分支与 `PbrArt.GardenGroundMat()`；夜景反射立方体贴图为深靛蓝天空 + 月光高光 + 暖色地平线灯笼光晕。
 - **天气**：飘落花瓣（SpriteAlpha + CC0 `circle_02`，90/秒；暴风雪规则 340/秒、终局 170/秒）+ 萤火虫（FxAdditive 暖金光点，约 15/秒游走闪烁）；随规则改变雾密度/颜色、月光强度/色温、补光与花瓣量。
-- **英雄模型**：Falcon（白/钴蓝、喷气背包双推进器、后掠盔冠、半披风、脉冲步枪）；Bulwark（橙/钢灰、厚重肩甲、胸口反应堆圆环、双排气管背包、MK-IV 三管等离子机炮）；Lumen（白/青绿、头后发光双环、医疗背包 + 悬浮生物球 + 双罐、白大褂尾摆、发射器环炮）；Vesper（石墨/紫、连帽盔 + 青色刃形面罩、呼吸滤罐、后背刀鞘、长围巾、双臂青色刃鳍、双联脉冲弩）；Warden（1.58 倍骨架 + 深蓝钢甲、冰晶冠/肩晶/背晶、发光核心、巨型双联冰炮）。所有配色来自角色定义或 Boss 专用材质。
-- **Blender 原创资产（v1.1.0）**：`Assets/BigBattle/Resources/Garden/<Name>/` 内置 15 件 Blender 5.2 建模、Cycles 烘焙贴图（2048 用于 `PagodaTower/Pavilion/MoonGate/PaifangGate/PalaceWall/GardenWallLong/GardenWallShort`，其余 1024；BaseColor / 切线 Normal / Emission / MaskMap）道具：FBX + 4 张 PNG + Standard 材质 + Prefab（Y 轴朝上、底面 y=0、根节点无旋转），由 `GardenAssetImporter` 重建校验、`GardenArt` 运行时加载；空投补给使用 `Resources/Garden/SupplyCrate/SupplyCrate.prefab`（BB-07 补给箱，类型色光带 + 光柱保留）。`Assets/BigBattle/Models/SupplyCrate/` 保留 BB-07 源资产与 `SupplyCrateImporter`。菜单 Tools/BigBattle 提供 Import / Verify / Preview；Blender 源文件与烘焙脚本留在 gitignored `Artifacts/BlenderDemo/`。
+- **英雄模型（v1.2.0，Blender 原创部件包）**：5 名角色各挂载一套 37–49 件刚性装甲+武器部件（2048² 烘焙图集，BaseColor/Emission/Normal/MaskMap）：**雷隼 Falcon**（白/钴蓝，后掠盔冠+天线+喷气背包双推进器+披风 3 段+VK-9 脉冲步枪）；**磐石 Bulwark**（橙/钢灰，眉檐面甲+呼吸器+琥珀反应堆环+双排气管动力包+警示肩板+MK-IV 三管等离子机炮）；**极光 Lumen**（白/青绿，头后光环+刻度+医疗背包十字+双罐+悬浮生物球+白色双衣摆 6 段+生物光束发射器）；**夜刃 Vesper**（石墨/紫罗兰，兜帽壳+青色刃形面罩+滤罐+兜帽鳍+紫罗兰 V 胸甲+背鞘+腰甲+前臂刃鳍+围巾 4 段+双联脉冲弩）；**冰渊巨像 Warden**（1.58× 重装，五枚冰晶王冠+肩背冰晶丛+巨型双联冰炮）。全部挂载到既有层级骨架与程序动画，程序化模型保留为无资源回退。
+- **Blender 原创资产（v1.1.0）**：`Assets/BigBattle/Resources/Garden/<Name>/` 内置 15 件 Blender 5.2 建模、Cycles 烘焙贴图（2048 用于 `PagodaTower/Pavilion/MoonGate/PaifangGate/PalaceWall/GardenWallLong/GardenWallShort`，其余 1024；BaseColor / 切线 Normal / Emission / MaskMap）道具：FBX + 4 张 PNG + Standard 材质 + Prefab（Y 轴朝上、底面 y=0、根节点无旋转），由 `GardenAssetImporter` 重建校验、`GardenArt` 运行时加载；空投补给使用 `Resources/Garden/SupplyCrate/SupplyCrate.prefab`（BB-07 补给箱，类型色光带 + 光柱保留）。`Assets/BigBattle/Models/SupplyCrate/` 保留 BB-07 源资产与 `SupplyCrateImporter`。菜单 Tools/BigBattle 提供 Import / Verify / Preview；Blender 源文件与烘焙脚本留在 gitignored `Artifacts/BlenderDemo/`。 v1.2.0 新增 `Assets/BigBattle/Resources/Heroes/<Hero>/` 5 套英雄部件包（Falcon 37 件/9,652 面、Bulwark 41/11,616、Lumen 45/11,292、Vesper 49/10,264、Warden 47/11,376），`HeroAssetImporter` 导入校验，Blender 脚本备份于 gitignored `Artifacts/BlenderDemo/HeroScripts/`。
 
 ## 11. 验证、性能与限制
 

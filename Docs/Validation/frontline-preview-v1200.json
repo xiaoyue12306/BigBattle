@@ -1,0 +1,31 @@
+{
+  "version": "1.2.0",
+  "mode": "--frontline-preview",
+  "device": "NVIDIA GeForce RTX 4060 Ti",
+  "api": "Direct3D11",
+  "frames": 148,
+  "fps": 10,
+  "durationSeconds": 14.8,
+  "gif": {
+    "file": "Docs/Images/frontline-v1200.gif",
+    "width": 640,
+    "height": 360,
+    "bytes": 13894402,
+    "sha256": "f4d01027b4ce4b776057be480892061eb7146e7a4eb996e66139e9d56c769e1e",
+    "frames": 148,
+    "loop": 0
+  },
+  "stills": [
+    "frontline-v1200-boss.png",
+    "frontline-v1200-coop-split.png",
+    "frontline-v1200-draft.png",
+    "frontline-v1200-pause.png",
+    "frontline-v1200-results.png",
+    "frontline-v1200-select-bulwark.png",
+    "frontline-v1200-select-falcon.png",
+    "frontline-v1200-select-lumen.png",
+    "frontline-v1200-select-party.png",
+    "frontline-v1200-select-vesper.png"
+  ],
+  "notes": "Real-time capture from the built Windows player (v1.2.0): Blender-authored hero armor/weapon kits on the JADE TERRACE night garden arena - AI-driven hero-select turntable, staged 2P split-screen co-op fight, final Warden boss fight and roguelike draft overlay. Diagnostic capture, not manual play or a performance benchmark."
+}

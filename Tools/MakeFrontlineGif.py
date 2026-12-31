@@ -8,7 +8,7 @@ frames_dir = src / 'frames'
 stills_dir = src / 'stills'
 out_dir = root / 'Docs/Images'
 out_dir.mkdir(parents=True, exist_ok=True)
-tag = 'v1100'
+tag = 'v1200'
 
 frame_files = sorted(frames_dir.glob('frame_*.png'))
 if not frame_files:

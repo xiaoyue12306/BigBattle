@@ -87,7 +87,7 @@ namespace BigBattle
             // Patch / seed chip top right.
             UiKit.Panel(new Rect(460,26,300,40),GlassSoft,12f,LineCol,1f);
             UiKit.Rounded(new Rect(472,37,8,18),4,UiKit.Orange);
-            UiKit.Label(new Rect(488,26,264,40),"v1.1.0 · 本地 1–2 人分屏 · 5v5 占点肉鸽",13,Color.white,TextAnchor.MiddleLeft,FontStyle.Bold);
+            UiKit.Label(new Rect(488,26,264,40),"v1.2.0 · 本地 1–2 人分屏 · 5v5 占点肉鸽",13,Color.white,TextAnchor.MiddleLeft,FontStyle.Bold);
             // Hero cards.
             for(int i=0;i<4;i++)
             {
