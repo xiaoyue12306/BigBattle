@@ -138,6 +138,17 @@ namespace BigBattle.SourceChecks
             Check("run record win", run.RoundIndex == 1 && run.RoundsCleared == 1 && run.RoundBlueScore[0] == 100 && run.RoundRedScore[0] == 42);
             run.RecordRound(30, 100, false);
             Check("run record loss", run.RoundIndex == 1 && !run.RunWon && run.RoundRedScore[1] == 100);
+            // Competitive rules & labels (v1.4.0).
+            Check("overtime starts only while capturing a neutral point",
+                FrontlineDefs.OvertimeStarts(-1, 0, 42f) && FrontlineDefs.OvertimeStarts(-1, 1, 5f) &&
+                !FrontlineDefs.OvertimeStarts(0, 1, 42f) && !FrontlineDefs.OvertimeStarts(-1, -1, 42f) && !FrontlineDefs.OvertimeStarts(-1, 0, 0f));
+            Check("overtime limit constant", FrontlineDefs.OvertimeLimit >= 10f && FrontlineDefs.OvertimeLimit <= 30f);
+            Check("multikill labels", FrontlineDefs.MultiKillLabel(1) == "" && FrontlineDefs.MultiKillLabel(2) == "双杀" && FrontlineDefs.MultiKillLabel(3) == "三杀" && FrontlineDefs.MultiKillLabel(4) == "四杀" && FrontlineDefs.MultiKillLabel(5).Length > 0 && FrontlineDefs.MultiKillLabel(6).Length > 0);
+            bool allTagged = true; var tagSet = new HashSet<string>();
+            for (int i = 0; i < 36; i++) { var t = Roguelike.AugmentTag(i); if (string.IsNullOrEmpty(t)) allTagged = false; tagSet.Add(t); }
+            Check("all augments carry a build tag", allTagged && tagSet.Count >= 6);
+            Check("gameplay tip lines present", Roguelike.TipLines != null && Roguelike.TipLines.Length >= 6);
+            Check("run competitive stat arrays reset", run.HumanAssists.Length == 2 && run.HumanAssists[0] == 0 && run.HumanFirstBloods[0] == 0 && run.HumanMultikills[0] == 0 && run.HumanBestStreak[0] == 0 && run.HumanObjectiveTime[0] == 0f);
             Console.WriteLine("Source checks: " + passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }

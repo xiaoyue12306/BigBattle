@@ -1,4 +1,4 @@
-# ZERO FRONTLINE — 规则、英雄、强化与实现手册（v1.3.0）
+# ZERO FRONTLINE — 规则、英雄、强化与实现手册（v1.4.0）
 
 本文件是 **BIGBATTLE: ZERO FRONTLINE（零度前线 · 冰渊行动）** 的完整规则与交接说明。所有内容为原创设计；没有使用任何《守望先锋》《永劫无间》《英雄联盟》的模型、贴图、音频或商标素材。
 
@@ -13,7 +13,7 @@
 
 - 场地：X ∈ [-21.1, 21.1]，Z ∈ [-32.5, 32.5]；蓝队出生 z = -29.3，红队出生 z = +29.3，各 5 个出生点（x = -4.4, -2.2, 0, 2.2, 4.4）。核心点位于原点，半径 6.2 米。
 - 占领：无人占有时，单方站在圈内以 4.2 秒速度把 `CaptureProgress` 推到 100% 并占领；双方都在圈内则「争夺中」冻结进度；敌方占领后需先花 2.6 秒解除（进度 100% → 归零，控制方变中立），下一帧从 0 开始以 4.2 秒夺取。离开核心点后进度缓慢回落。
-- 计分：任意一方拥有核心时，该方控制度以 100 / 42 秒（约 2.38%/秒）持续增长，即使无人站在点上；争夺不影响已有控制方继续涨分。先到 100% 或 120 秒时间到（分高者胜，平分时当前控制方胜，否则蓝队胜）结束回合。
+- 计分：任意一方拥有核心时，该方控制度以 100 / 42 秒（约 2.38%/秒）持续增长，即使无人站在点上；争夺不影响已有控制方继续涨分。先到 100% 或 120 秒时间到（分高者胜，平分时当前控制方胜，否则蓝队胜）结束回合。 **加时赛（v1.4.0）**：若 120 秒耗尽时核心点仍为中立且某队正在占领（进度 > 0），进入最多 20 秒加时赛：该队完成占领即获胜；进度归零或加时超时则按原规则判定。
 - 阵亡：本地玩家与 Bot 初始伤害保护 2.4 / 2.0 秒（仅开局，真正回合中 0 秒），自动重生为阵亡后 5 秒（拥有「冰渊祝福」时为 3.5 秒），重生后在己方出生点并获得 1.5 秒保护。阵亡者留下 8 秒**魂灯**（详见第 6 节），可被队友立即返魂。
 - 通关条件：三战区全部胜利。行动失败不会扣减已通关战区，结算显示实际通过数。
 
@@ -139,9 +139,9 @@
 | `Runtime/Frontline/FrontlineDefs.cs` | 4 英雄 + 首领数值/技能文本、占点纯规则 `StepPoint`、护甲/衰减/终极/初始资源公式 |
 | `Runtime/Frontline/RoguelikeDefs.cs` | 36 强化定义、7 规则定义、7 补给表、暗域半径/暴击/触发率/冷却/终极需求/选牌权重/重生与返魂比例等纯规则 |
 | `Runtime/Frontline/FrontlineRun.cs` | 一局行动状态：随机种子、英雄/设备、规则表、本地与 Bot 强化、累计统计、历史记录、行动配置 |
-| `Runtime/Frontline/HeroActor.cs` | 英雄实体：移动/跳跃/冲刺、武器、4 套技能/终极、Boss 行为、伤害/护甲/护盾/治疗、36 强化挂钩、受击/招架/燃烧/眩晕/减速、魂灯、拾取效果、动画驱动 |
-| `Runtime/Frontline/HeroBot.cs` | 真实 `HeroCommand` 驱动 AI：目标选择与反应延迟、角色定位/交战距离、绕点/卡住脱困、辅助治疗目标选择、技能/终极决策、首领炮击与走位 |
-| `Runtime/Frontline/ControlMatch.cs` | 对局管理：出场名单与出生、逐帧 tick、友军分离、魂灯与重生、弹道/追踪/火箭/纳米罐更新、屏障碰撞与生命周期、治疗区、空投、暗域墙与扣血、占点计分、回合结束、击杀播报/命中标记/公告/镜头震动回调、天气点状态 |
+| `Runtime/Frontline/HeroActor.cs` | 英雄实体：移动/跳跃/冲刺、武器、4 套技能/终极、Boss 行为、伤害/护甲/护盾/治疗、36 强化挂钩、受击/招架/燃烧/眩晕/减速、魂灯、拾取效果、动画驱动；v1.4.0 统计首杀/多杀链/连杀/助攻（8 秒伤害来源缓冲）与占点时长，终极就绪提示音 |
+| `Runtime/Frontline/HeroBot.cs` | 真实 `HeroCommand` 驱动 AI：v1.4.0 定位化（Anchor/Support/Assassin/Skirmisher）——目标选择与反应延迟、按定位加权目标与交战距离、绕点/卡住脱困、辅助治疗、争抢空投补给、奔向魂灯引导返魂、撤离暗域、低血撤退、技能/终极决策、首领炮击与走位 |
+| `Runtime/Frontline/ControlMatch.cs` | 对局管理：出场名单与出生、逐帧 tick、友军分离、魂灯与重生、弹道/追踪/火箭/纳米罐更新、屏障碰撞与生命周期、治疗区、空投、暗域墙与扣血、占点计分、回合结束、击杀播报/命中标记/公告/镜头震动回调、天气点状态；v1.4.0 加时赛判定与结束原因、首杀/多杀/连杀/助攻播报、结算数据并入行动记录 |
 | `Runtime/Frontline/HeroRig.cs` | 层级骨架与全套程序动画（待机/行走/瞄准/后坐/装填/施法/冲刺/受击/阵亡倒地、布料链、光环/光球浮动、残影配合）；v1.2.0 起 `ApplyBlenderKit` 加载 Blender 原创英雄部件包（`Resources/Heroes/<Hero>/<Hero>`，按 `<关节>__<部件>` 零偏移挂到对应关节并隐藏程序化占位件），程序化模型保留为回退；v1.3.0 动画层改为子步阻尼弹簧驱动（步态/落地回弹/横移转身侧倾/待机/后坐分布/武器惯性/分阶段倒地，前向/横移/转向/落地均由 Root 位移自动推导） |
 | `Runtime/Frontline/PbrArt.cs` | 共享 PBR 材质与程序网格缓存（圆角盒/椭球/圆柱/圆锥/圆环/面板/地面）、庭院地面材质 `GardenGroundMat`、昼夜反射立方体贴图、天气/粒子/特效材质、显式资源所有权与清理 |
 | `Runtime/Frontline/ArcticStationMap.cs` | 玉霄庭院 JADE TERRACE 竞技场：Blender 庭院道具实例化（18 个对称掩体按碰撞盒贴合、粉墙/牌坊/宝塔/亭/月洞门/石桥/峰林/竹丛/灯柱）、月光/灯笼补光与夜景天空、夜明珠金环、出生点与全息闸门、花瓣与萤火虫、规则氛围调整；移动碰撞/射线/视线查询与 v1.0 完全一致 |
@@ -151,14 +151,14 @@
 | `Runtime/Frontline/HeroCamera.cs` | 第三人称越肩镜头、分屏视口、FOV/后坐力/震动、地图碰撞避让、瞄准辅助、英雄选择展台机位 |
 | `Runtime/Visuals/CinematicPost.cs` | 明亮写实 ACES 后处理（阈值泛光、轻度边缘柔化、微色散/暗角/颗粒） |
 | `Runtime/Shaders`（`Assets/BigBattle/Shaders`） | RealisticPbr、RealisticGround、DaySkybox、HoloShield、FxAdditive、SpriteAlpha、AdditiveAura、SoftShadow、CombatFX、SoulParticle、CinematicPost |
-| `Runtime/UI/UiKit.cs` + `FrontlineHud.cs` | IMGUI 工具库与全部界面：英雄选择、分屏 HUD、世界标记、雷达、目标条、名单、击杀播报、准星、阵亡卡、倒计时、回合结算、暂停、选牌、结算 |
-| `Runtime/Diagnostics/FrontlineChecks*.cs` | `--smoke-test` 引擎验收：238 项检查 + 11 张截图 + report.json |
+| `Runtime/UI/UiKit.cs` + `FrontlineHud.cs` | IMGUI 工具库与全部界面：英雄选择、分屏 HUD、世界标记、雷达、目标条、名单、击杀播报、准星、阵亡卡、倒计时、回合结算、暂停、选牌、结算；v1.4.0 受击方向指示弧、加时计时/状态、真实回合结束原因、倒计时小贴士、选牌流派标签、结算 MVP/加时标记与扩展数据行 |
+| `Runtime/Diagnostics/FrontlineChecks*.cs` | `--smoke-test` 引擎验收：250 项检查 + 11 张截图 + report.json |
 | `Runtime/Diagnostics/FrontlinePreview.cs` | `--frontline-preview` 实时展示捕获：148 帧 + 7 张静帧 |
 | `Editor/ProjectBuilder.cs` | 版本 1.3.0、播放器设置、自定义着色器 Always Included、重建场景与 Windows x64 构建、Artifacts/build-result.txt（首行结果） |
 | `Editor/SupplyCrateImporter.cs` + `Assets/BigBattle/Models/SupplyCrate/` | Blender 原创 BB-07 空投补给箱的 Unity 导入：贴图/模型导入器设置、Standard 材质、Prefab、落盘校验与预览渲染（菜单 Tools/BigBattle） |
 | `Editor/GardenAssetImporter.cs` + `Assets/BigBattle/Resources/Garden/` | Blender 庭院道具包（15 件）的 Unity 导入：贴图/模型导入器设置、Standard 材质（BaseColor/Normal/Emission×1.5/MaskMap）、Prefab、落盘校验（`Verify`）与 5 视角编辑器预览渲染（`Preview`，Artifacts/GardenPreview）；菜单 Tools/BigBattle/Garden Assets |
 | `Editor/HeroAssetImporter.cs` + `Assets/BigBattle/Resources/Heroes/` | v1.2.0 Blender 英雄装甲+武器部件包（5 套）：贴图/模型导入设置、Standard 材质（Emission ×2.0）、Prefab、`Verify` 落盘校验（部件数≥29、挂载点合法、四贴图）、`Preview` 英雄选择机位渲染（Artifacts/HeroPreview）；v1.3.0 起 Preview 渲染待机/跑动/横移三态（Artifacts/HeroPreview/<Hero>{,_run,_strafe}.png） |
-| `Tools/CheckSource.ps1` + `Tools/Checks/SourceChecks.cs` | 离线编译 Runtime（普通 / UNITY_EDITOR）+ Editor，并运行 221 项纯逻辑检查 |
+| `Tools/CheckSource.ps1` + `Tools/Checks/SourceChecks.cs` | 离线编译 Runtime（普通 / UNITY_EDITOR）+ Editor，并运行 227 项纯逻辑检查 |
 | `Tools/Build.ps1` / `Tools/Smoke.ps1` / `Tools/PackageWindows.py` / `Tools/MakeFrontlineGif.py` | 构建、独立验收、打包校验、GIF/文档图生成 |
 
 ## 10. 场景与美术参数
@@ -172,6 +172,6 @@
 
 ## 11. 验证、性能与限制
 
-- 完整验证数据见 [VALIDATION.md](VALIDATION.md) 与 [update.md](../update.md)。验收模式：`--smoke-test`（238 项通过 / 0 失败，约 33 秒）；展示模式：`--frontline-preview`（148 帧 10fps + 7 静帧）。
+- 完整验证数据见 [VALIDATION.md](VALIDATION.md) 与 [update.md](../update.md)。验收模式：`--smoke-test`（250 项通过 / 0 失败，约 33 秒）；展示模式：`--frontline-preview`（148 帧 10fps + 7 静帧）。
 - 性能注意：10 名英雄每帧约 40–60 个 MeshRenderer 各自动画（约 500 个角色网格），加上静态合批场景、弹道尾迹与后处理；在 RTX 4060 Ti 上可实时运行，但未做低端显卡、核显或电视分辨率基准；每名英雄的网格没有运行时合并骨架的批处理。
 - 已知限制：无联网、无匹配、无装备/永久成长、无 3 人以上本地同屏；角色/地图为原创程序化视觉而非商业扫描资产；Bot 与人类平衡、手柄实体手感、第二键盘与电视可读性需要真人测试；Windows 合并物理键盘输入流；预览/验收的 AI 自动选牌与快进模拟属于诊断，不代表真实难度或人工操作。

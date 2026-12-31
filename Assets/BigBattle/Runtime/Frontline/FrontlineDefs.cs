@@ -34,6 +34,7 @@ namespace BigBattle
         public const float UltimateMax=100f, UltPerDamage=.20f, UltPerHeal=.16f, UltPassivePerSecond=1.1f;
         public const float BulwarkBarrierHp=620f, BulwarkBarrierLife=7f, NanoFieldLife=4.5f, NanoFieldRadius=4.2f, NanoHealPerSecond=32f;
         public const float OverdriveRadius=7.6f, OverdriveDamage=120f, BarrageDuration=2.0f, PhantomDuration=1.25f;
+        public const float OvertimeLimit=20f;
 
         public static readonly Color TeamBlue=new Color(.13f,.52f,1f,1f), TeamRed=new Color(1f,.25f,.28f,1f), Orange=new Color(1f,.62f,.12f,1f), Navy=new Color(.055f,.09f,.145f,1f), Paper=new Color(.94f,.96f,.97f,1f);
 
@@ -112,6 +113,16 @@ namespace BigBattle
         public static float ArmorReduction(bool hasArmor,float amount)=>hasArmor?amount*(1f-0.2f):amount;
         public static float UltimateGainFromDamage(float damage)=>Mathf.Max(0,damage)*UltPerDamage;
         public static float UltimateGainFromHealing(float healing)=>Mathf.Max(0,healing)*UltPerHeal;
+        // Overtime (加时赛): when the 120s clock runs out on a neutral point while a team is actively capturing.
+        public static bool OvertimeStarts(int pointOwner,int captureTeam,float captureProgress)=>pointOwner<0&&captureTeam>=0&&captureProgress>0f;
+        public static string MultiKillLabel(int count)
+        {
+            if(count>=5)return "五杀团灭";
+            if(count==4)return "四杀";
+            if(count==3)return "三杀";
+            if(count==2)return "双杀";
+            return "";
+        }
         // Capture model: returns score delta for the current owner and updates capture progress/team.
         // progress is 0..100 toward captureTeam (-1 neutral); ownership is previous owner (-1 none).
         public static bool StepPoint(float dt,int blueOnPoint,int redOnPoint,ref int captureTeam,ref float captureProgress,ref int owner,out float ownerScoreDelta)

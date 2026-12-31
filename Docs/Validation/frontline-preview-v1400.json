@@ -1,0 +1,31 @@
+{
+  "version": "1.4.0",
+  "mode": "--frontline-preview",
+  "device": "NVIDIA GeForce RTX 4060 Ti",
+  "api": "Direct3D11",
+  "frames": 148,
+  "fps": 10,
+  "durationSeconds": 14.8,
+  "gif": {
+    "file": "Docs/Images/frontline-v1400.gif",
+    "width": 640,
+    "height": 360,
+    "bytes": 14077211,
+    "sha256": "cdad52164e8b1ee2a3aae0ada87228ad2427f7a3b3968237c49ee2dd2204b073",
+    "frames": 148,
+    "loop": 0
+  },
+  "stills": [
+    "frontline-v1400-boss.png",
+    "frontline-v1400-coop-split.png",
+    "frontline-v1400-draft.png",
+    "frontline-v1400-pause.png",
+    "frontline-v1400-results.png",
+    "frontline-v1400-select-bulwark.png",
+    "frontline-v1400-select-falcon.png",
+    "frontline-v1400-select-lumen.png",
+    "frontline-v1400-select-party.png",
+    "frontline-v1400-select-vesper.png"
+  ],
+  "notes": "Real-time capture from the built Windows player (v1.4.0): competitive upgrade - overtime rules, first blood/multikill/assist feedback, role-based bots that grab supply drops, revive soulblooms and leave the storm, damage direction indicator, draft build tags and MVP results on the JADE TERRACE night garden with Blender hero kits. Diagnostic capture, not manual play."
+}

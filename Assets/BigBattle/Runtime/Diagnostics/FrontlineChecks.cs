@@ -161,6 +161,8 @@ namespace BigBattle
             yield return StormAndRoundFlowChecks();
             Debug.Log("[FrontlineChecks] stage PauseAndResultsChecks");
             yield return PauseAndResultsChecks();
+            Debug.Log("[FrontlineChecks] stage CompetitiveChecks");
+            yield return CompetitiveChecks();
             Debug.Log("[FrontlineChecks] stage BossChecks");
             yield return BossChecks();
             Debug.Log("[FrontlineChecks] stage VisualCaptureChecks");

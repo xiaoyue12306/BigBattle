@@ -249,6 +249,84 @@ namespace BigBattle
             Check("losing round leads to results",root.Phase==GamePhase.Results&&!root.ResultsWin&&Time.timeScale==0f,"phase="+root.Phase);
         }
 
+        // ---------- COMPETITIVE RULES & BOT AI (v1.4.0) ----------
+        IEnumerator CompetitiveChecks()
+        {
+            // Overtime: neutral point, blue capturing when the 120s clock expires -> overtime -> capture wins the round.
+            var m=Setup(601,HeroId.Falcon);var p=m.Humans[0];var e=m.RedTeam[0];ParkAllies(m);ParkEnemies(m,e);
+            e.DebugTeleport(18,28,180);p.DebugTeleport(0,0,0);m.RoundElapsed=118.2f;
+            StepCmd(m,()=>CmdYaw(p,0,0),.85f);
+            e.DebugTeleport(1.0f,1.0f,180);
+            StepCmd(m,()=>CmdYaw(p,0,0),1.3f);
+            Check("overtime starts when time expires while capturing",m.Overtime&&!m.RoundFinished&&m.CaptureTeam==0&&m.CaptureProgress>10f&&m.RoundElapsed>=FrontlineDefs.RoundTimeLimit,"ot="+m.Overtime+" t="+m.RoundElapsed+" prog="+m.CaptureProgress);
+            e.DebugTeleport(18,28,180);
+            StepCmd(m,()=>CmdYaw(p,0,0),4.6f);
+            Check("overtime capture wins round for capturing team",m.RoundFinished&&m.BlueWonRound&&m.RoundEndReason.Contains("加时")&&root.Run.History.Count>0&&root.Run.History[root.Run.History.Count-1].Contains("加时"),"reason="+m.RoundEndReason);
+
+            // Overtime lost: progress decays to zero -> falls back to score / point-owner tiebreak.
+            m=Setup(602,HeroId.Falcon);p=m.Humans[0];e=m.RedTeam[0];ParkAllies(m);ParkEnemies(m,e);
+            e.DebugTeleport(18,28,180);p.DebugTeleport(0,0,0);m.RoundElapsed=118.9f;m.ScoreBlue=12f;m.ScoreRed=12f;
+            StepCmd(m,()=>CmdYaw(p,0,0),1.2f);
+            bool otEntered=m.Overtime&&!m.RoundFinished;
+            p.DebugTeleport(12,-20,0);
+            StepCmd(m,()=>CmdYaw(p,0,0),1.8f);
+            Check("overtime lost capture falls back to score",otEntered&&m.RoundFinished&&!m.BlueWonRound&&m.RoundEndReason.Contains("加时"),"ot="+otEntered+" reason="+m.RoundEndReason);
+
+            // First blood, double/triple kill, assist & streak -> aggregated into the run at round end.
+            m=Setup(603,HeroId.Falcon);p=m.Humans[0];var r0=m.RedTeam[0];var r1=m.RedTeam[1];var r2=m.RedTeam[2];var ally=m.BlueTeam[1];
+            ParkAllies(m,ally);ParkEnemies(m);
+            p.DebugTeleport(0,-10,0);r0.DebugTeleport(0,-5,180);r1.DebugTeleport(1.2f,-5,180);ally.DebugTeleport(2.4f,-9,0);
+            r0.MaxHealth=10;r0.Health=10;r0.Armor=0;r1.MaxHealth=20;r1.Health=20;r1.Armor=0;r2.MaxHealth=10;r2.Health=10;r2.Armor=0;
+            float chip=ally.DealDamage(r1,10f,r1.Center,1f,false,false,false,true,false,false);
+            p.NextFireAt=0;Pulse(m,CmdAim(p,r0.Center,fire:true));
+            Check("first blood announced on first kill",chip>0f&&p.Kills==1&&p.FirstBloods==1&&m.RoundFirstBloodTeam==0&&m.FirstBloodDone&&m.Announcement.Contains("首杀"),"kills="+p.Kills+" fb="+p.FirstBloods+" ann="+m.Announcement);
+            p.NextFireAt=0;Pulse(m,CmdAim(p,r1.Center,fire:true));
+            Check("double kill counted and announced",p.Kills==2&&p.MultiKillChain==2&&p.Multikills==1&&m.Announcement.Contains("双杀"),"chain="+p.MultiKillChain+" mk="+p.Multikills+" ann="+m.Announcement);
+            Check("assist credited to chip-damage ally",ally.Assists==1,"assists="+ally.Assists);
+            r2.DebugTeleport(-1.2f,-5,180);
+            p.NextFireAt=0;Pulse(m,CmdAim(p,r2.Center,fire:true));
+            Check("triple kill extends chain and first blood stays single",p.Kills==3&&p.MultiKillChain==3&&p.Multikills==1&&p.MaxMultiChain==3&&p.BestStreak==3&&p.FirstBloods==1&&m.Announcement.Contains("三杀"),"chain="+p.MultiKillChain+" mk="+p.Multikills+" fb="+p.FirstBloods+" ann="+m.Announcement);
+            p.DebugTeleport(0,0,0);m.PointOwner=0;m.CaptureTeam=-1;m.CaptureProgress=0;m.ScoreBlue=99.5f;
+            StepCmd(m,()=>CmdYaw(p,0,0),.8f);
+            Check("run aggregates competitive stats at round end",m.RoundFinished&&root.Run.HumanKills[0]==3&&root.Run.HumanAssists[0]==0&&root.Run.HumanFirstBloods[0]==1&&root.Run.HumanMultikills[0]==1&&root.Run.HumanBestStreak[0]>=3&&root.Run.HumanObjectiveTime[0]>0f,"kills="+root.Run.HumanKills[0]+" mk="+root.Run.HumanMultikills[0]+" obj="+root.Run.HumanObjectiveTime[0]);
+
+            // Bot AI: seeks a nearby supply drop and grabs it.
+            m=Setup(604,HeroId.Falcon);ParkAllies(m);ParkEnemies(m);
+            m.Pickups.Clear();m.SpawnPickup(PickupType.Haste,new Vector3(4f,-8f,0));
+            var pk=m.Pickups[m.Pickups.Count-1];var picker=m.RedTeam[1];
+            Vector3 toward=new Vector3(-pk.Pos.x,0,-pk.Pos.z);toward=toward.sqrMagnitude>.01f?toward.normalized:Vector3.forward;
+            picker.DebugTeleport(pk.Pos.x+toward.x*3f,pk.Pos.z+toward.z*3f,180);
+            m.BotsEnabled=true;
+            for(int k=0;k<140&&m.Pickups.Contains(pk)&&!m.RoundFinished;k++)m.Tick(.05f);
+            Check("bot seeks and grabs a supply drop",!m.Pickups.Contains(pk)&&!m.RoundFinished,"left="+m.Pickups.Count);
+            m.BotsEnabled=false;
+
+            // Bot AI: leaves the storm zone toward the safe centre even with an enemy nearby.
+            m=Setup(605,HeroId.Falcon,r=>{r.Modifiers=new[]{RoundModifier.Storm,RoundModifier.Storm,RoundModifier.FinalBoss};});
+            ParkAllies(m);ParkEnemies(m);
+            var runner=m.RedTeam[1];var p2=m.Humans[0];
+            p2.DebugTeleport(17f,0f,180);p2.MaxHealth=5000;p2.Health=5000;
+            runner.DebugTeleport(20f,0f,180);
+            m.RoundElapsed=58f;m.BotsEnabled=true;
+            for(int k=0;k<30&&!m.RoundFinished;k++)m.Tick(.05f);
+            float runnerDist=new Vector2(runner.Position.x,runner.Position.z).magnitude;
+            Check("bot leaves storm zone toward centre",runner.Alive&&runnerDist<16.5f,"dist="+runnerDist);
+            m.BotsEnabled=false;
+
+            // Bot AI: runs to a fallen ally's soulbloom and revives them.
+            m=Setup(606,HeroId.Falcon);ParkAllies(m);ParkEnemies(m);
+            var fallen=m.BlueTeam[1];var medic=m.BlueTeam[2];
+            fallen.DebugTeleport(6f,-12f,180);
+            fallen.ApplyTrueDamage(9999f,m.RedTeam[0]);
+            Check("soulbloom spawned for bot revive",!fallen.Alive&&fallen.SoulAvailable&&m.Souls.Count>=1);
+            medic.DebugTeleport(6f,-17.5f,0);
+            m.BotsEnabled=true;float waited=0f;
+            for(int k=0;k<90&&!fallen.Alive&&!m.RoundFinished;k++){m.Tick(.05f);waited+=.05f;}
+            Check("bot walks to soulbloom and revives ally",fallen.Alive&&fallen.Position.z>-13f,"alive="+fallen.Alive+" t="+waited.ToString("0.00"));
+            m.BotsEnabled=false;
+            yield return null;
+        }
+
         // ---------- PAUSE, RESULTS, 2P DRAFT ----------
         IEnumerator PauseAndResultsChecks()
         {
@@ -408,6 +486,7 @@ namespace BigBattle
         IEnumerator FullAutoSimulation()
         {
             root.AutoPlayHumans=true;root.AutoDraft=true;root.ManualSim=true;
+            UnityEngine.Random.InitState(801);
             root.DebugStartCustomRun(801,HeroId.Falcon,HeroId.Lumen,true,r=>{r.Modifiers=new[]{RoundModifier.SupplyStorm,RoundModifier.EliteHunt,RoundModifier.FinalBoss};},true);
             root.DebugBeginPlaying();root.ManualSim=true;
             int roundsPlayed=0;float totalHumanDamage=0f;float totalDamageAll=0f;int totalKills=0;bool sawDraft=false;
@@ -450,6 +529,7 @@ namespace BigBattle
             root.EnterHeroSelect(false);Time.timeScale=1f;
             // Standalone final-boss round with autopilot squads, fast-forwarded to completion.
             root.AutoPlayHumans=true;root.AutoDraft=true;root.ManualSim=true;
+            UnityEngine.Random.InitState(802);
             root.DebugStartCustomRun(802,HeroId.Falcon,HeroId.Lumen,true,r=>{r.Modifiers=new[]{RoundModifier.Storm,RoundModifier.SupplyStorm,RoundModifier.FinalBoss};r.RoundIndex=2;},true);
             root.DebugBeginPlaying();root.ManualSim=true;
             var bm=root.Match;

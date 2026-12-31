@@ -155,6 +155,29 @@ namespace BigBattle
         public static float PickupValueScale(int grappleMaster)=>grappleMaster>0?1.5f:1f;
         public static float RespawnDelayFor(int riftBlessing)=>FrontlineDefs.RespawnDelay*(riftBlessing>0?.7f:1f);
         public static float ReviveHealthFraction(int riftBlessing)=>riftBlessing>0?.75f:.5f;
+        // Short category tag shown on draft cards (v1.4.0) to help players build synergies.
+        public static string AugmentTag(int id)
+        {
+            switch(id)
+            {
+                case AugId.TwinMag:case AugId.Overclock:case AugId.Sharpened:case AugId.CritCore:case AugId.Multishot:case AugId.Warlord:return "火力";
+                case AugId.LeechRounds:case AugId.NaniteRepair:case AugId.PlatedArmor:case AugId.Berserker:case AugId.Unyielding:case AugId.PhaseShield:case AugId.Thorns:case AugId.ShieldConverter:case AugId.FieldMedic:case AugId.RiftBlessing:return "生存";
+                case AugId.SplashRounds:case AugId.SmartRounds:case AugId.ChainLightning:case AugId.Ricochet:case AugId.FrostRounds:case AugId.Incendiary:case AugId.LoadedDice:case AugId.ChaosPact:return "弹道";
+                case AugId.KillerRhythm:case AugId.CooldownEngine:case AugId.EchoCast:case AugId.UltraCapacitor:case AugId.DoubleCast:case AugId.SoulSiphon:return "技能";
+                case AugId.FleetFeet:case AugId.JetBoots:case AugId.GrappleMaster:case AugId.Magnet:return "机动";
+                default:return "辅助";
+            }
+        }
+        public static readonly string[] TipLines={
+            "双方同时站在核心点内会暂停占领进度，但已占领方仍会得分",
+            "阵亡后 8 秒内队友靠近魂灯即可返魂；机器人队友也会赶来救援",
+            "空投补给双方都能拾取——提前落位比抢人头更赚",
+            "磐石的硬光屏障会同时阻挡子弹与移动，可以绕后或集火打碎",
+            "时间耗尽时若正在占领中立核心点，将进入 20 秒加时赛",
+            "击败冰渊巨像立刻 +30% 控制度，但占领核心点才是胜利关键",
+            "终极技能充满后会有提示音，留意按键释放时机",
+            "暗域收缩时远离紫色风暴墙，圈外伤害无视护甲与护盾"
+        };
         public static RoundModifier[] RollRunModifiers(System.Random rng)
         {
             var pool=new List<RoundModifier>{RoundModifier.Standard,RoundModifier.Blizzard,RoundModifier.SupplyStorm,RoundModifier.Overclock,RoundModifier.Storm,RoundModifier.EliteHunt};

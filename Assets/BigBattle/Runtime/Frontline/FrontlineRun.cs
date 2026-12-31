@@ -28,8 +28,8 @@ namespace BigBattle
         public RoundModifier[] Modifiers=new RoundModifier[Rounds];
         public readonly List<int>[] HumanPerks={new List<int>(),new List<int>()};
         public readonly List<int>[][] BotPerks={new[]{new List<int>(),new List<int>(),new List<int>(),new List<int>(),new List<int>()},new[]{new List<int>(),new List<int>(),new List<int>(),new List<int>(),new List<int>()}};
-        public int[] HumanKills={0,0},HumanDeaths={0,0};
-        public float[] HumanDamage={0f,0f},HumanHealing={0f,0f};
+        public int[] HumanKills={0,0},HumanDeaths={0,0},HumanAssists={0,0},HumanFirstBloods={0,0},HumanMultikills={0,0},HumanBestStreak={0,0};
+        public float[] HumanDamage={0f,0f},HumanHealing={0f,0f},HumanObjectiveTime={0f,0f};
         public int[] RoundBlueScore={0,0,0},RoundRedScore={0,0,0};
         public bool RunWon;public int RoundsCleared;
         public readonly List<string> History=new List<string>();
@@ -40,7 +40,7 @@ namespace BigBattle
             P1Hero=p1;P2Hero=p2;P2Joined=p2Joined;P1Kind=p1Kind;P2Kind=p2Kind;P2XboxSlot=p2Slot;
             Modifiers=Roguelike.RollRunModifiers(Rng);
             RoundIndex=0;RunWon=false;RoundsCleared=0;History.Clear();
-            for(int i=0;i<2;i++){HumanPerks[i].Clear();HumanKills[i]=0;HumanDeaths[i]=0;HumanDamage[i]=0f;HumanHealing[i]=0f;}
+            for(int i=0;i<2;i++){HumanPerks[i].Clear();HumanKills[i]=0;HumanDeaths[i]=0;HumanDamage[i]=0f;HumanHealing[i]=0f;HumanAssists[i]=0;HumanFirstBloods[i]=0;HumanMultikills[i]=0;HumanBestStreak[i]=0;HumanObjectiveTime[i]=0f;}
             for(int t=0;t<2;t++)for(int s=0;s<5;s++)BotPerks[t][s].Clear();
             for(int i=0;i<Rounds;i++){RoundBlueScore[i]=0;RoundRedScore[i]=0;}
         }
@@ -61,10 +61,10 @@ namespace BigBattle
             }
         }
         public int LocalHumanCount()=>P2Joined?2:1;
-        public void RecordRound(int blueScore,int redScore,bool blueWon)
+        public void RecordRound(int blueScore,int redScore,bool blueWon,string note="")
         {
             RoundBlueScore[RoundIndex]=blueScore;RoundRedScore[RoundIndex]=redScore;
-            History.Add(string.Format("战区 {0} · {1} · {2} {3}:{4} {5}",RoundIndex+1,Roguelike.Modifier(Modifiers[RoundIndex]).Name,blueWon?"胜利":"失败",blueScore,redScore,blueWon?"":""));
+            History.Add(string.Format("战区 {0} · {1} · {2} {3}:{4}{5}",RoundIndex+1,Roguelike.Modifier(Modifiers[RoundIndex]).Name,blueWon?"胜利":"失败",blueScore,redScore,string.IsNullOrEmpty(note)?"":" "+note));
             if(blueWon){RoundsCleared++;RoundIndex++;}
             else RunWon=false;
         }

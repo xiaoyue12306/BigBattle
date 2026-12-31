@@ -62,7 +62,10 @@ namespace BigBattle
         // Soulbloom.
         public bool SoulAvailable;public Vector3 SoulPos;public float SoulUntil,ReviveProgress;
         // Stats.
-        public int Kills,Deaths;public float DamageDealt,HealingDone,ObjectiveTime;public int RespawnSerial;
+        public int Kills,Deaths,Assists,FirstBloods,Multikills,BestStreak,CurrentStreak,MaxMultiChain,MultiKillChain;
+        public float DamageDealt,HealingDone,ObjectiveTime;public int RespawnSerial;
+        float multiWindowUntil;int recentDamagerNext;
+        readonly HeroActor[] recentDamagers=new HeroActor[4];readonly float[] recentDamagerAt=new float[4];
         float recalcAcc;
 
         public Vector3 Position=>Rig.Root.position;
@@ -154,6 +157,7 @@ namespace BigBattle
             Cooldown1ReadyAt=0;Cooldown2ReadyAt=0;
             if(!IsBoss){UltimateCharge=0f;UltActive=false;}
             UnyieldingUsed=false;rageUntil=0;hasteUntil=0;killerUntil=0;ammoRegenAcc=0;
+            MultiKillChain=0;multiWindowUntil=0f;recentDamagerNext=0;for(int i=0;i<4;i++){recentDamagers[i]=null;recentDamagerAt[i]=0f;}
             if(BeamLine!=null)BeamLine.gameObject.SetActive(false);
             Rig.ResetDeath();Rig.SetVisible(true);
             Rig.Root.position=new Vector3(pos.x,0f,pos.z);BodyYaw=AimYaw;Rig.Root.rotation=Quaternion.Euler(0,BodyYaw,0);
@@ -808,6 +812,7 @@ namespace BigBattle
             if(dealt>0f)
             {
                 DamageDealt+=dealt;LastHitDealtAt=Now;
+                if(target.Team!=Team)target.NoteDamager(this);
                 if(countUlt&&!procChain)AddUlt(FrontlineDefs.UltimateGainFromDamage(dealt));
                 if(!procChain)
                 {
@@ -932,10 +937,34 @@ namespace BigBattle
             if(UltReady)return;
             float mult=Roguelike.UltChargeBonus(Match.ModDef,HasPerk(AugId.UltraCapacitor)?1:0);
             UltimateCharge=Mathf.Min(100f,UltimateCharge+Mathf.Max(0f,gain)*mult);
+            if(UltReady&&IsHuman&&!IsBoss&&Match!=null)Match.PlayAt("ui_confirm",Center,.55f,1.65f);
+        }
+        // Records recent enemy damage so assists can be credited when the target dies.
+        public void NoteDamager(HeroActor src)
+        {
+            if(src==null||src==this||src.Team==Team)return;
+            for(int i=0;i<4;i++)if(recentDamagers[i]==src){recentDamagerAt[i]=Now;return;}
+            recentDamagers[recentDamagerNext]=src;recentDamagerAt[recentDamagerNext]=Now;recentDamagerNext=(recentDamagerNext+1)%4;
+        }
+        public void CreditAssists(HeroActor killer,float window=8f)
+        {
+            for(int i=0;i<4;i++)
+            {
+                var h=recentDamagers[i];float t=recentDamagerAt[i];recentDamagers[i]=null;
+                if(h==null||h==killer||h.Team==Team||Now-t>window)continue;
+                h.Assists++;
+            }
+            recentDamagerNext=0;
         }
         public void OnKill(HeroActor victim)
         {
             Kills++;LastHitDealtAt=Now;
+            if(Now<multiWindowUntil)MultiKillChain++;else MultiKillChain=1;
+            multiWindowUntil=Now+6.5f;
+            if(MultiKillChain==2)Multikills++;
+            if(MultiKillChain>MaxMultiChain)MaxMultiChain=MultiKillChain;
+            CurrentStreak++;
+            if(CurrentStreak>BestStreak)BestStreak=CurrentStreak;
             if(HasPerk(AugId.KillerRhythm))killerUntil=Now+4f;
             if(HasPerk(AugId.SoulSiphon)){Heal(this,50f,true);Cooldown1ReadyAt=Mathf.Max(0,Cooldown1ReadyAt-2f);Cooldown2ReadyAt=Mathf.Max(0,Cooldown2ReadyAt-2f);}
             if(HasPerk(AugId.ChaosPact))
@@ -947,7 +976,7 @@ namespace BigBattle
         }
         void Die(HeroActor killer)
         {
-            Alive=false;DeadAt=Now;Deaths++;Overshield=0;burnUntil=0;RespawnSerial++;
+            Alive=false;DeadAt=Now;Deaths++;CurrentStreak=0;MultiKillChain=0;multiWindowUntil=0f;Overshield=0;burnUntil=0;RespawnSerial++;
             SoulAvailable=!IsBoss;SoulPos=Position;SoulUntil=Now+8f;ReviveProgress=0;
             RespawnAt=IsBoss?float.MaxValue:Now+Roguelike.RespawnDelayFor(HasPerk(AugId.RiftBlessing)?1:0);
             horizVel=Vector3.zero;knockVel=Vector3.zero;verticalVel=0;Reloading=false;StunUntil=0;DeflectUntil=0;

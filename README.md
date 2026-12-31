@@ -2,23 +2,23 @@
 
 原创**写实 PBR 英雄射击 × 本地同屏聚会 × 肉鸽三选一 × 永劫式生存机制**。使用 **团结引擎 1.9.3 / 编辑器 2022.3.62t11**，Windows x64。全部角色、武器、骨骼动画、地图、材质、天空、界面与音效均为本项目原创程序生成；没有使用任何《守望先锋》《永劫无间》或《英雄联盟》的模型、贴图、音频或商标素材，也不宣称复刻其美术。
 
-当前版本 **v1.3.0**：角色动画全面升级为弹簧驱动的流畅动作系统（迈步屈膝与脚掌滚动、待机呼吸与重心切换、滞空收腿与落地缓冲回弹、横移与转身侧倾、武器惯性摆动、分阶段倒地）——延续 v1.2.0 的 Blender 原创英雄装甲+武器部件包（每角色 37–49 件、2048 烘焙贴图）与 v1.1.0 的原创夜景中式庭院塔楼地图 **玉霄庭院 JADE TERRACE**（Blender 15 件庭院道具 + 夜景天空/地面/灯光/花瓣萤火虫）及 BB-07 空投补给箱；4 名可玩英雄 + 终局首领「冰渊巨像」，1–2 名本地玩家分屏协力对抗 5 人 AI 小队，3 个战区肉鸽行动，随机战区规则、36 张三选一强化、空投补给、魂灯返魂、暗域收缩、飞索与终局首领战。手柄与键盘都能玩（P1 键盘鼠标 / Xbox；P2 方向键+小键盘 / Xbox；手柄与键盘 2 带瞄准辅助）。
+当前版本 **v1.4.0**：竞技与可玩性升级——占点**加时赛**（时间耗尽正占领中立点则进入最多 20 秒加时）、首杀/双杀三杀/连杀/助攻与占点时长统计、结算 MVP 与加时标记、定位化 Bot AI（抢空投补给、主动返魂队友魂灯、撤离暗域、按定位选目标与低血撤退）、受击方向指示/倒计时小贴士/选牌流派标签/终极就绪提示音；延续 v1.3.0 的弹簧驱动流畅动画、v1.2.0 的 Blender 原创英雄装甲+武器部件包、v1.1.0 的原创夜景中式庭院塔楼地图 **玉霄庭院 JADE TERRACE** 与 BB-07 空投补给箱；4 名可玩英雄 + 终局首领「冰渊巨像」，1–2 名本地玩家分屏协力对抗 5 人 AI 小队，3 个战区肉鸽行动，随机战区规则、36 张三选一强化、空投补给、魂灯返魂、暗域收缩、飞索与终局首领战。手柄与键盘都能玩（P1 键盘鼠标 / Xbox；P2 方向键+小键盘 / Xbox；手柄与键盘 2 带瞄准辅助）。
 
-![ZERO FRONTLINE 实机演示](Docs/Images/frontline-v1300.gif)
+![ZERO FRONTLINE 实机演示](Docs/Images/frontline-v1400.gif)
 
-![双人分屏协力实机](Docs/Images/frontline-v1300-coop-split.png)
+![双人分屏协力实机](Docs/Images/frontline-v1400-coop-split.png)
 
-![最终战区：冰渊巨像](Docs/Images/frontline-v1300-boss.png)
+![最终战区：冰渊巨像](Docs/Images/frontline-v1400-boss.png)
 
-![肉鸽三选一强化](Docs/Images/frontline-v1300-draft.png)
+![肉鸽三选一强化](Docs/Images/frontline-v1400-draft.png)
 
-![英雄选择：雷隼](Docs/Images/frontline-v1300-select-falcon.png)
+![英雄选择：雷隼](Docs/Images/frontline-v1400-select-falcon.png)
 
 ![BB-07 空投补给箱（Blender 建模，Unity 导入预览）](Docs/Images/supplycrate-v101-unity.png)
 
 ## 怎么玩
 
-- 直接运行 `Builds/Windows/BigBattle.exe`（或解压便携包 `Builds/BigBattle-v1.1.0-Windows.zip` 后运行）。编辑器场景：`Assets/BigBattle/Scenes/BananaGarden.unity`。
+- 直接运行 `Builds/Windows/BigBattle.exe`（或解压便携包 `Builds/BigBattle-v1.4.0-Windows.zip` 后运行）。编辑器场景：`Assets/BigBattle/Scenes/BananaGarden.unity`。
 - 英雄选择：P1 用 A/D 或 ←→ 选英雄，Enter/空格（Xbox A）准备；**Tab** 可把 P1 切换为 Xbox 手柄。P2 连接 Xbox 手柄按 **A** 或按 **小键盘 0** 以键盘 2 加入，独立选择英雄并准备；全员准备后立即进入第一战区。P2 可用 `Back`（手柄）或 `小键盘 ÷` 在 Xbox / 键盘 2 间切换。
 - 操作（P1 键鼠）：WASD 移动，鼠标瞄准，左键开火，右键精准/缩放，空格跳跃，**Shift** 技能 1，**E** 技能 2，**Q** 终极技能，**R** 装填，**Esc** 暂停。
 - 操作（P1 / P2 Xbox）：左摇杆移动，右摇杆瞄准（带辅助），RT 开火，LT 精准，A 跳跃，LB / RB 技能，Y 终极，X 装填，Menu 暂停。
@@ -42,16 +42,17 @@
 - **终局首领「冰渊巨像 WARDEN」**：2400 生命 + 600 护甲的巨型机甲，双联冰核重炮（范围爆炸）、近身震地脉冲（伤害/击退/眩晕）、40% 生命以下狂暴加速、免疫眩晕与减速、免疫魂灯；击破后蓝队立刻 +30% 控制度并掉落 3 个补给。
 - **写实 PBR 渲染与原创场景（v1.1.0 玉霄庭院 JADE TERRACE）**：保留自定义 GGX 标准 PBR 着色器、HDR 自发光、全息六边形屏障与 ACES 后处理；地图视觉全面升级为**原创夜景中式庭院塔楼**——Blender 建模的六层宝塔、六角亭、月洞门、牌坊、粉墙黛瓦与花格暖窗、汉白玉栏板、太湖石假山、石灯笼塔、朱漆贡箱、垂灯柱、石拱桥、翠竹与桂林峰林；`DaySkybox` 新增夜景分支（明月/星空/夜云），`RealisticGround` 新增庭院分支（青石板与苔缝、莲花纹中心台与金线、锦鲤池环与荷叶、木栈道），月光主光 + 暖色灯笼补光，飘落花瓣与萤火虫替代降雪，中央悬浮「夜明珠」金环；18 个 180° 对称掩体与全部碰撞/射线/玩法数据保持不变。
 - **原创 Blender 英雄装甲与武器（v1.2.0）**：雷隼、磐石、极光、夜刃、冰渊巨像各有一套 Blender 5.2 程序化建模、Cycles 烘焙 2048 贴图的原创刚性部件包（37–49 件/角色：分层胸甲/肩甲/臂甲/腿甲/头盔面罩、喷气背包、医疗背包+光环+生物球、兜帽+围巾、冰晶王冠+肩背冰晶等，以及 VK-9 脉冲步枪 / MK-IV 三管等离子机炮 / 生物光束发射器 / 双联脉冲弩 / 巨型双联冰炮）；挂载到既有层级骨架与全套程序动画（行走/奔跑/瞄准/后坐/装填/施法/冲刺/受击/阵亡倒地、布料链、光环/光球浮动、残影），原程序化模型保留为无资源回退。**v1.3.0 动画升级**：全关节改用子步阻尼弹簧驱动，带方向的迈步循环（屈膝滞后、脚跟-脚尖滚动、骨盆偏航/侧倾与重心转移、每步两次起伏）、待机呼吸+左右重心切换+头部扫视、滞空收腿与落地缓冲回弹、横移侧倾与转身侧倾、后坐力分配到躯干/头/肩/肘、武器惯性摆动、布料随步弹跳与横移侧扫、0.55 秒加速倒地+回弹。
+- **竞技与可玩性升级（v1.4.0）**：**加时赛**——120 秒耗尽时若中立核心点正被占领（进度 > 0）则进入最多 20 秒加时，占领完成即获胜、进度归零或超时按原规则判定；**竞技反馈**——每回合首杀播报、6.5 秒内双杀/三杀/四杀/五杀团灭、3/5 连杀里程碑、8 秒助攻判定、击杀播报多杀标签；**定位化 Bot AI**——坦克/支援/刺客/游击四种定位分工（抢空投补给、奔向魂灯返魂、撤离暗域、低血撤退、目标优先级）；**HUD 与操作**——受击方向指示弧、加时计时与状态、真实回合结束原因、倒计时小贴士、选牌流派标签（火力/生存/弹道/技能/机动/辅助）、终极就绪提示音、结算页助攻/占点/首杀/多杀/最长连杀与 MVP。
 - **原创 Blender 资产（v1.0.1 / v1.1.0）**：`Assets/BigBattle/Resources/Garden/` 内置 15 件 Blender 5.2 建模并烘焙 PBR 贴图（BaseColor / Normal / Emission / MaskMap）的庭院道具与 Standard 材质 / Prefab（`GardenAssetImporter` 可重建并校验），运行时由 `GardenArt` 实例化；空投补给现在使用 BB-07 补给箱模型（保留类型色光带与光柱）。v1.2.0 另有 `Assets/BigBattle/Resources/Heroes/<Hero>/` 5 套英雄部件包（`HeroAssetImporter` 重建校验，`Artifacts/HeroPreview/` 渲染预览，文档静帧 `Docs/Images/herokit-v1200-*.png`）。`Assets/BigBattle/Models/SupplyCrate/` 内置原创 **BB-07 空投补给箱**——单网格 FBX（8823 顶点 / 9116 三角面，Y 轴朝上、底面在 y=0、根节点无旋转）+ Standard 材质（BaseColor / Normal / Emission / MaskMap：金属度 R + AO G + 光滑度 A）+ `BB_SupplyCrate.prefab`，可直接拖入场景；`Tools/BigBattle/Import Supply Crate Asset`（`Editor/SupplyCrateImporter.cs`）可从 FBX/贴图重建材质、Prefab 并渲染验证图。本版本暂未替换运行时补给舱的程序化视觉。
 - **完整界面与音频**：英雄选择 3D 展台、分屏 HUD（自适应准星、命中/击杀标记、生命/护甲/护盾、技能冷却、终极充能、弹药/能量、雷达、目标占领条、蓝队名单、击杀播报、世界血条/距离/魂灯/补给标记、阵亡重生卡、风暴/低血量/受击/治疗边缘反馈）、暂停菜单、肉鸽三选一、结算数据表；21 个运行时合成音效（无外部音频素材）。
 
 ## 验证与构建
 
-- 离线纯逻辑检查：`powershell -ExecutionPolicy Bypass -File Tools/CheckSource.ps1` → **221 通过 / 0 失败**。
-- 编辑器构建：`powershell -ExecutionPolicy Bypass -File Tools/Build.ps1` → **Succeeded / 0 errors / 0 warnings / 381,045,364 bytes**（v1.3.0）。
-- 独立玩家验收：`powershell -ExecutionPolicy Bypass -File Tools/Smoke.ps1` → **238 通过 / 0 失败 / 0 异常**，覆盖渲染、英雄选择与输入注入、双人加入/分屏/单 AudioListener、4 名英雄全部武器/技能/终极、36 张强化、全部 7 种补给、魂灯返魂/自动重生/极光复苏、暗域收缩、占点/争夺/反占/回合结束/选牌/下一战区/失败结算、2P 独立选牌、暂停冻结/重开/恢复、首领全部行为与击杀奖励、清理重置，以及全 AI 5v5 快进整局与独立首领战；并生成 11 张自动检查的实机截图。
-- 展示录制：`BigBattle.exe --frontline-preview -screen-fullscreen 0 -screen-width 1600 -screen-height 900` → 148 帧 10fps 实机画面；`python Tools/MakeFrontlineGif.py` 生成 `Docs/Images/frontline-v1300.gif`（13,671,565 字节）与 10 张静帧。
-- 便携包：`python Tools/PackageWindows.py --version 1.3.0` → `Builds/BigBattle-v1.3.0-Windows.zip`（96,105,399 字节 / 137 项 / CRC PASS）。`HeroAssetImporter.Verify` 校验 5 套英雄部件包（部件数≥29、挂载点合法、四贴图与材质），`Artifacts/heroes-verify.log`。Blender 资产导入经 `SupplyCrateImporter.Verify` 与 `GardenAssetImporter.Verify` 在独立编辑器会话中校验落盘引用（`Artifacts/supplycrate-verify.log`、`Artifacts/garden-verify.log`）；地图预览由 `GardenAssetImporter.Preview` 渲染 5 视角（`Artifacts/GardenPreview/`）。
+- 离线纯逻辑检查：`powershell -ExecutionPolicy Bypass -File Tools/CheckSource.ps1` → **227 通过 / 0 失败**。
+- 编辑器构建：`powershell -ExecutionPolicy Bypass -File Tools/Build.ps1` → **Succeeded / 0 errors / 0 warnings / 381,059,188 bytes**（v1.4.0）。
+- 独立玩家验收：`powershell -ExecutionPolicy Bypass -File Tools/Smoke.ps1` → **250 通过 / 0 失败 / 0 异常**，覆盖渲染、英雄选择与输入注入、双人加入/分屏/单 AudioListener、4 名英雄全部武器/技能/终极、36 张强化、全部 7 种补给、魂灯返魂/自动重生/极光复苏、暗域收缩、占点/争夺/反占/回合结束/选牌/下一战区/失败结算、2P 独立选牌、暂停冻结/重开/恢复、首领全部行为与击杀奖励、清理重置，以及全 AI 5v5 快进整局与独立首领战、加时赛、首杀/多杀/助攻/结算 MVP 与 Bot 抢空投/返魂/撤离暗域；并生成 11 张自动检查的实机截图。
+- 展示录制：`BigBattle.exe --frontline-preview -screen-fullscreen 0 -screen-width 1600 -screen-height 900` → 148 帧 10fps 实机画面；`python Tools/MakeFrontlineGif.py` 生成 `Docs/Images/frontline-v1400.gif`（14,077,211 字节）与 10 张静帧。
+- 便携包：`python Tools/PackageWindows.py --version 1.4.0` → `Builds/BigBattle-v1.4.0-Windows.zip`（96,110,733 字节 / 137 项 / CRC PASS）。`HeroAssetImporter.Verify` 校验 5 套英雄部件包（部件数≥29、挂载点合法、四贴图与材质），`Artifacts/heroes-verify.log`。Blender 资产导入经 `SupplyCrateImporter.Verify` 与 `GardenAssetImporter.Verify` 在独立编辑器会话中校验落盘引用（`Artifacts/supplycrate-verify.log`、`Artifacts/garden-verify.log`）；地图预览由 `GardenAssetImporter.Preview` 渲染 5 视角（`Artifacts/GardenPreview/`）。
 
 详见 [规则与全部 36 张强化](Docs/FRONTLINE.md)、[设计说明](Docs/DESIGN.md)、[验证记录](Docs/VALIDATION.md) 与 [更新日志](update.md)。
 
@@ -60,5 +61,5 @@
 - 角色装甲与武器为 Blender 原创刚性部件包（v1.2.0，挂载既有程序化骨架动画，非蒙皮网格/非扫描级写实人像），场景为 Blender 原创道具 + 程序化夜景着色器，**不是**商业 3A 资产，也未接入任何外部模型/贴图/音频库；「玉霄庭院」是原创中式庭院塔楼地图（仅氛围致敬中式园林与夜色塔楼，不复制任何既有游戏地图布局）。角色动画为纯程序化弹簧系统（无动捕、无足部 IK，急停急转时可能轻微滑步）。玩家数据约 381MB，主要来自 15 件庭院道具与 5 套英雄的 2048² 贴图，如需瘦身可降至 1024 或合并图集。
 - 仅支持 **1–2 名本地玩家** 分屏协力（P2 与 P1 同队）；不包含联网、匹配、装备商店、永久成长或成就系统。
 - 手柄、键盘 2 的瞄准辅助属于输入辅助，不是自瞄；未在实体 Xbox 手柄、两把物理键盘或电视上做人工体验验证，Windows 仍合并物理键盘输入流。
-- 平衡数值、Bot 难度与电视/多视口帧率尚未经真人长时间试玩或性能基准测试；预览与快进模拟均为 AI 驱动诊断，不代表人工通关或实际帧率。
+- Bot 为规则/转向驱动 AI（无寻路网格或难度档位），加时赛仅在中立点存在有效占领进度时触发（最多 20 秒）；平衡数值、Bot 难度与电视/多视口帧率尚未经真人长时间试玩或性能基准测试；预览与快进模拟均为 AI 驱动诊断，不代表人工通关或实际帧率。
 - 旧版 v0.1–v0.14 的卡通角色、花园/海克斯/冰渊劫境模式、Timeline、Mixamo 与旧模型均已在本版本移除，相关旧文档仅作历史存档。

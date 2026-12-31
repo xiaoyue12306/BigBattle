@@ -121,6 +121,7 @@ namespace BigBattle
         public float StormRadius=float.MaxValue;
         public bool RoundFinished,BlueWonRound;public string RoundEndReason="";
         public int TotalKillsBlue,TotalKillsRed;
+        public bool Overtime;public float OvertimeElapsed;public bool FirstBloodDone;public int RoundFirstBloodTeam=-1;
         // UI feedback.
         public struct HitMarkerInfo { public float Time;public bool Kill;public bool Crit; }
         public readonly HitMarkerInfo[] Hitmarkers=new HitMarkerInfo[2];
@@ -142,7 +143,7 @@ namespace BigBattle
             Root=new GameObject("ControlMatch").transform;Root.SetParent(parent,false);
             ActorRoot=new GameObject("Actors").transform;ActorRoot.SetParent(Root,false);
             TransientRoot=new GameObject("Transients").transform;TransientRoot.SetParent(Root,false);
-            Now=0f;RoundElapsed=0f;ScoreBlue=0f;ScoreRed=0f;PointOwner=-1;CaptureTeam=-1;CaptureProgress=0f;RoundFinished=false;
+            Now=0f;RoundElapsed=0f;ScoreBlue=0f;ScoreRed=0f;PointOwner=-1;CaptureTeam=-1;CaptureProgress=0f;RoundFinished=false;Overtime=false;OvertimeElapsed=0f;FirstBloodDone=false;RoundFirstBloodTeam=-1;
             Map.ApplyModifier(ModDef);
             SpawnActors();
             nextDropAt=4.5f+UnityEngine.Random.Range(0f,2f);
@@ -251,14 +252,26 @@ namespace BigBattle
             UpdateStorm(dt);
             UpdateCapture(dt);
             UpdateFeed();
-            // 4. Round end.
+            // 4. Round end & overtime (加时赛): if the clock runs out on a neutral point while a team is
+            //    actively capturing (progress>0), the round continues until that capture resolves or 20s pass.
             if(!RoundFinished)
             {
-                if(ScoreBlue>=100f||ScoreRed>=100f||RoundElapsed>=FrontlineDefs.RoundTimeLimit)
+                if(ScoreBlue>=100f||ScoreRed>=100f)
                 {
-                    bool blueWin=DecideWinner();
-                    FinishRound(blueWin);
+                    FinishRound(DecideWinner());
                 }
+                else if(RoundElapsed>=FrontlineDefs.RoundTimeLimit)
+                {
+                    if(!Overtime&&FrontlineDefs.OvertimeStarts(PointOwner,CaptureTeam,CaptureProgress))
+                    {
+                        Overtime=true;OvertimeElapsed=0f;
+                        Announce("加时赛！"+(CaptureTeam==0?"蓝队":"红队")+"正在占领核心",CaptureTeam==0?new Color(.45f,.85f,1f):new Color(1f,.55f,.45f),3f);
+                        PlayAt("go",Vector3.zero,1f,1.32f);
+                    }
+                    else if(Overtime)UpdateOvertime(dt);
+                    else FinishRound(DecideWinner());
+                }
+                else if(Overtime)UpdateOvertime(dt);
             }
         }
         HeroCommand QuietCommand(HeroActor a)=>new HeroCommand{HasAim=true,AimYaw=a.AimYaw,AimPitch=a.AimPitch};
@@ -271,14 +284,25 @@ namespace BigBattle
             if(PointOwner==0)return true;
             return false;
         }
-        void FinishRound(bool blueWon)
+        void UpdateOvertime(float dt)
         {
-            RoundFinished=true;BlueWonRound=blueWon;RoundEndReason=ScoreBlue>=100f||ScoreRed>=100f?"核心控制度达到 100%":"回合时间耗尽";
-            Run.RecordRound(Mathf.RoundToInt(ScoreBlue),Mathf.RoundToInt(ScoreRed),blueWon);
+            OvertimeElapsed+=dt;
+            if(PointOwner>=0){FinishRound(PointOwner==0,"加时赛占领核心");return;}
+            bool lost=CaptureTeam<0||CaptureProgress<=0f;
+            if(lost||OvertimeElapsed>=FrontlineDefs.OvertimeLimit)FinishRound(DecideWinner(),"加时赛超时判定");
+        }
+        void FinishRound(bool blueWon,string reason=null)
+        {
+            RoundFinished=true;BlueWonRound=blueWon;
+            RoundEndReason=reason??(ScoreBlue>=100f||ScoreRed>=100f?"核心控制度达到 100%":"回合时间耗尽");
+            Run.RecordRound(Mathf.RoundToInt(ScoreBlue),Mathf.RoundToInt(ScoreRed),blueWon,Overtime?"（加时）":"");
             for(int i=0;i<Run.LocalHumanCount();i++)
             {
                 var h=Humans[i];if(h==null)continue;
                 Run.HumanKills[i]+=h.Kills;Run.HumanDeaths[i]+=h.Deaths;Run.HumanDamage[i]+=h.DamageDealt;Run.HumanHealing[i]+=h.HealingDone;
+                Run.HumanAssists[i]+=h.Assists;Run.HumanFirstBloods[i]+=h.FirstBloods;Run.HumanMultikills[i]+=h.Multikills;
+                if(h.BestStreak>Run.HumanBestStreak[i])Run.HumanBestStreak[i]=h.BestStreak;
+                Run.HumanObjectiveTime[i]+=h.ObjectiveTime;
             }
             PlayAt(blueWon?"win":"lose",Vector3.zero,1f,1f);
         }
@@ -497,15 +521,35 @@ namespace BigBattle
         }
         public void OnKill(HeroActor killer,HeroActor victim)
         {
+            victim.CreditAssists(killer);
             if(killer!=null&&killer!=victim)
             {
                 killer.OnKill(victim);
                 if(killer.Team==Team.Blue)TotalKillsBlue++;else TotalKillsRed++;
+                if(!victim.IsBoss)
+                {
+                    if(!FirstBloodDone)
+                    {
+                        FirstBloodDone=true;RoundFirstBloodTeam=(int)killer.Team;killer.FirstBloods++;
+                        Announce(killer.DisplayName+" 拿下首杀！",FrontlineDefs.TeamColor(killer.Team),2.4f);
+                        PlayAt("kill",killer.Center,.9f,1.25f);
+                    }
+                    if(killer.MultiKillChain>=2)
+                    {
+                        Announce(killer.DisplayName+" "+FrontlineDefs.MultiKillLabel(killer.MultiKillChain)+"！",killer.Team==Team.Blue?new Color(.62f,.9f,1f):new Color(1f,.72f,.62f),2.2f);
+                        PlayAt("kill",killer.Center,.95f,1f+Mathf.Min(killer.MultiKillChain,5)*.06f);
+                    }
+                    else if(killer.CurrentStreak==3||killer.CurrentStreak==5)
+                    {
+                        Announce(killer.DisplayName+(killer.CurrentStreak==3?" 三连杀 · 势不可挡！":" 五连杀 · 无人能挡！"),killer.Team==Team.Blue?new Color(.62f,.9f,1f):new Color(1f,.72f,.62f),2.2f);
+                    }
+                }
             }
             if(killer!=null&&killer.IsHuman&&killer.PlayerIndex>=0&&killer.PlayerIndex<2)
                 Hitmarkers[killer.PlayerIndex]=new HitMarkerInfo{Time=Now,Kill=true,Crit=false};
             if(victim.IsHuman&&victim.PlayerIndex>=0&&victim.PlayerIndex<2)DamageFlashUntil[victim.PlayerIndex]=Time.unscaledTime+.5f;
-            Feed.Insert(0,new FeedEntry{Killer=killer!=null?killer.DisplayName:"环境",Victim=victim.DisplayName,Tag=victim.IsBoss?"击杀首领":"击败",KillerColor=FrontlineDefs.TeamColor(killer!=null?killer.Team:Team.Blue),VictimColor=FrontlineDefs.TeamColor(victim.Team),Time=Time.unscaledTime,Crit=false});
+            string feedTag=victim.IsBoss?"击杀首领":(killer!=null&&killer.MultiKillChain>=2?FrontlineDefs.MultiKillLabel(killer.MultiKillChain):"击败");
+            Feed.Insert(0,new FeedEntry{Killer=killer!=null?killer.DisplayName:"环境",Victim=victim.DisplayName,Tag=feedTag,KillerColor=FrontlineDefs.TeamColor(killer!=null?killer.Team:Team.Blue),VictimColor=FrontlineDefs.TeamColor(victim.Team),Time=Time.unscaledTime,Crit=false});
             if(Feed.Count>6)Feed.RemoveAt(Feed.Count-1);
             AddCameraShake(victim.Position,.3f,16f);
             if(victim.IsBoss)

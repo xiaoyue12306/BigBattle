@@ -1,4 +1,4 @@
-# ZERO FRONTLINE — Design & Architecture (v1.3.0)
+# ZERO FRONTLINE — Design & Architecture (v1.4.0)
 
 ## 1. Product definition
 
@@ -52,13 +52,13 @@ Damage pipeline:
 
 - `DealDamage` (attacker) applies outgoing multipliers (Sharpened, Berserker, Chaos Pact, Rage, Red elite rule, crit multiplier passed in), calls `ReceiveDamage` on the target, then applies on-hit logic (Leech, Frost, Incendiary, Splash, Chain Lightning, Ricochet, Smart darts/multishot are handled at fire time). `procChain` prevents infinite deflect/thorns/chain recursion.
 - `ReceiveDamage` checks alive/invulnerability/Vesper untargetable, Deflect (flat 25 reflect), Thorns (procChain), Unyielding (once per round lethal save + knockback + 2 s invulnerability), then absorbs overshield → armor (×0.8 while armor exists) → health, records stats/feedback and calls `Die`.
-- `Die` creates a soulbloom (unless boss), starts the 5 s / 3.5 s respawn timer, resets ultimate charge and cancels casts; `ControlMatch.OnKill` handles kill feed, boss reward (+30% blue score, three loot drops), elite-hunt drops and camera shake.
+- `Die` creates a soulbloom (unless boss), starts the 5 s / 3.5 s respawn timer, resets ultimate charge and cancels casts; `ControlMatch.OnKill` handles kill feed, boss reward (+30% blue score, three loot drops), elite-hunt drops and camera shake. Since v1.4.0 it also credits assists (recent damagers within 8 s), announces first blood once per round, multikill chains (6.5 s window; 双杀/三杀/四杀/五杀团灭) and 3/5 kill-streak milestones, and tags the kill feed. `ControlMatch` resolves overtime: when the 120 s limit expires on a neutral point while a team is capturing (progress > 0) the round enters 加时赛 (max 20 s) until the capture completes (capturing team wins), progress is lost, or the limit expires (normal score/tiebreak). `FinishRound` aggregates kills/assists/first bloods/multikills/best streak/objective time into `FrontlineRun` for the results MVP; the HUD adds a damage-direction arc, overtime timer/status, dynamic round-over reason, countdown tips, draft build tags and an ultimate-ready ping.
 - Healing (`Heal`) restores health then armor, applies Field Medic ×1.35 when the healer owns it, Shield Converter (25% of healed → overshield), and counts healing stats/ultimate gain.
 - Lumen's beam runs on 0.1 s ticks through the same `DealDamage`/`Heal` functions so crits, procs and augments apply consistently.
 
 ### Roguelike data (`RoguelikeDefs.cs`, `FrontlineRun.cs`)
 
-Pure static rules (`Roguelike`) hold the 36-card table, 7 modifiers, pickup tables, storm radius interpolation, crit/proc/cooldown/ult formula helpers, spawn interval scaling and card/modifier rollers. `FrontlineRun` stores the seed/RNG, chosen heroes & devices/party state, three-round modifier schedule, local player perk lists, bot perk lists (per team/slot), round scores/history, cumulative local stats and win state. Every round rebuilds actors from `FrontlineRun` (perks persist, HP/cooldowns/ult reset), keeping state deterministic and cleanup simple.
+Pure static rules (`Roguelike`) hold the 36-card table (with v1.4.0 build-category tags), 7 modifiers, pickup tables, gameplay tip lines, storm radius interpolation, crit/proc/cooldown/ult formula helpers, spawn interval scaling and card/modifier rollers. `HeroBot` (v1.4.0) is role-aware (Anchor/Support/Assassin/Skirmisher): it holds/contests the point, hunts supply drops with situational weights, runs to revive fallen allies' soulblooms when safe, leaves the storm zone toward the centre, prioritises support/low-HP targets by role and retreats at low health. `FrontlineRun` stores the seed/RNG, chosen heroes & devices/party state, three-round modifier schedule, local player perk lists, bot perk lists (per team/slot), round scores/history, cumulative local stats and win state. Every round rebuilds actors from `FrontlineRun` (perks persist, HP/cooldowns/ult reset), keeping state deterministic and cleanup simple.
 
 ### Rendering (`PbrArt`, shaders, `ArcticStationMap`, `HeroRig`, `CinematicPost`)
 

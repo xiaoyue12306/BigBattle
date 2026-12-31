@@ -87,7 +87,7 @@ namespace BigBattle
             // Patch / seed chip top right.
             UiKit.Panel(new Rect(460,26,300,40),GlassSoft,12f,LineCol,1f);
             UiKit.Rounded(new Rect(472,37,8,18),4,UiKit.Orange);
-            UiKit.Label(new Rect(488,26,264,40),"v1.3.0 · 本地 1–2 人分屏 · 5v5 占点肉鸽",13,Color.white,TextAnchor.MiddleLeft,FontStyle.Bold);
+            UiKit.Label(new Rect(488,26,264,40),"v1.4.0 · 本地 1–2 人分屏 · 5v5 占点肉鸽",13,Color.white,TextAnchor.MiddleLeft,FontStyle.Bold);
             // Hero cards.
             for(int i=0;i<4;i++)
             {
@@ -429,7 +429,8 @@ namespace BigBattle
             var mod=m.ModDef;
             string modName=mod!=null?mod.Name:"标准部署";
             UiKit.Label(new Rect(r.x+14,r.y+5,compact?220:280,22),"战区 "+(root.Run.RoundIndex+1)+"/3 · "+modName,compact?13:15,Color.white,TextAnchor.MiddleLeft,FontStyle.Bold);
-            UiKit.Label(new Rect(r.xMax-132,r.y+5,118,22),FormatTime(m.RoundElapsed)+" / "+FormatTime(FrontlineDefs.RoundTimeLimit),12,new Color(.8f,.86f,.94f),TextAnchor.MiddleRight,FontStyle.Bold);
+            string timerTxt=m.Overtime?("加时 "+m.OvertimeElapsed.ToString("0.0")+"s"):(FormatTime(m.RoundElapsed)+" / "+FormatTime(FrontlineDefs.RoundTimeLimit));
+            UiKit.Label(new Rect(r.xMax-132,r.y+5,118,22),timerTxt,12,m.Overtime?UiKit.Orange:new Color(.8f,.86f,.94f),TextAnchor.MiddleRight,FontStyle.Bold);
             float emblemSize=compact?36f:40f;
             var emRect=new Rect(r.center.x-emblemSize*.5f,r.y+28f,emblemSize,emblemSize);
             float barW=(r.width-emblemSize-56f)*.5f;
@@ -441,7 +442,8 @@ namespace BigBattle
             Color ebg=m.PointOwner==0?new Color(.1f,.42f,.85f):m.PointOwner==1?new Color(.82f,.24f,.22f):new Color(.12f,.18f,.28f);
             UiKit.Emblem(emRect,"A",ebg,Color.white,compact?20:22);
             string status;Color sc;
-            if(m.BlueOnPoint>0&&m.RedOnPoint>0){status="争夺中！";sc=UiKit.Orange;}
+            if(m.Overtime){status=(m.CaptureTeam==0?"蓝队":"红队")+"加时占领中 "+(int)m.CaptureProgress+"%！";sc=m.CaptureTeam==0?UiKit.Cyan:new Color(1f,.58f,.55f);}
+            else if(m.BlueOnPoint>0&&m.RedOnPoint>0){status="争夺中！";sc=UiKit.Orange;}
             else if(m.CaptureTeam>=0&&m.CaptureProgress>0.5f){status=(m.CaptureTeam==0?"蓝队":"红队")+"正在占领 "+(int)m.CaptureProgress+"%";sc=TeamCol((Team)m.CaptureTeam);}
             else if(m.PointOwner==0){status="蓝队控制核心 · 控制度上升中";sc=UiKit.Cyan;}
             else if(m.PointOwner==1){status="红队控制核心 · 夺回目标点！";sc=new Color(1f,.58f,.55f);}
@@ -634,6 +636,23 @@ namespace BigBattle
                     for(int s=0;s<4;s++){float signX=(s%2==0?1:-1),signY=(s<2?1:-1);RotFill(new Rect(cx+signX*g-len*.5f,cy+signY*g-1.2f,len,2.4f),signX*signY*45f,hc);}
                 }
             }
+            // Incoming damage direction arc (v1.4.0).
+            float dmgAge=m.Now-actor.LastDamagedAt;
+            if(actor.Alive&&actor.LastAttacker!=null&&dmgAge>=0f&&dmgAge<.75f)
+            {
+                var heroCam=playerIndex==1&&root.Cam2!=null&&root.Cam2.gameObject.activeSelf?root.Cam2:root.Cam1;
+                float camYaw=heroCam!=null&&heroCam.Cam!=null?heroCam.Cam.transform.eulerAngles.y:actor.AimYaw;
+                Vector3 toAtt=actor.LastAttacker.Position-actor.Position;
+                float worldAng=Mathf.Atan2(toAtt.x,toAtt.z)*Mathf.Rad2Deg;
+                float rel=Mathf.DeltaAngle(camYaw,worldAng);
+                float alpha=Mathf.Clamp01(1f-dmgAge/.75f)*.9f;float rad=88f;
+                for(int k=-2;k<=2;k++)
+                {
+                    float ang=(rel+k*7f)*Mathf.Deg2Rad;
+                    float px=cx+Mathf.Sin(ang)*rad,py=cy-Mathf.Cos(ang)*rad;
+                    RotFill(new Rect(px-9,py-2.2f,18,4.4f),-(rel+k*7f),new Color(1f,.3f,.26f,alpha));
+                }
+            }
         }
         static void FilledTick(float cx,float cy,float gap,float len,Color c)
         {
@@ -680,6 +699,11 @@ namespace BigBattle
             UiKit.Label(new Rect(0,250,1600,200),num.ToString(),168,Color.white,TextAnchor.MiddleCenter,FontStyle.Bold,true);
             UiKit.Label(new Rect(0,452,1600,36),"准备战斗 · 占领核心点 A",28,UiKit.Orange,TextAnchor.MiddleCenter,FontStyle.Bold,true);
             if(m.ModDef!=null)UiKit.Wrap(new Rect(400,500,800,60),m.ModDef.Desc,19,new Color(.9f,.94f,.98f),TextAnchor.UpperCenter,FontStyle.Normal);
+            if(Roguelike.TipLines!=null&&Roguelike.TipLines.Length>0)
+            {
+                string tip=Roguelike.TipLines[Mathf.Abs(root.Run.Seed+root.Run.RoundIndex*13)%Roguelike.TipLines.Length];
+                UiKit.Label(new Rect(0,574,1600,26),"小贴士 · "+tip,16,new Color(.72f,.86f,.96f),TextAnchor.MiddleCenter,FontStyle.Normal,true);
+            }
             // Key reminders along the bottom.
             string tips="P1: "+DeviceSummaryShort(root.P1Input.Kind)+(root.Run.P2Joined?"    |    P2: "+DeviceSummaryShort(root.P2Input.Kind):"");
             UiKit.Chip(new Rect(260,810,1080,38),tips,new Color(.03f,.055f,.095f,.82f),new Color(.84f,.9f,.97f),15);
@@ -700,7 +724,8 @@ namespace BigBattle
             UiKit.Label(new Rect(card.x,card.y+30,card.width,26),"ROUND RESULT",16,new Color(.65f,.78f,.92f),TextAnchor.MiddleCenter,FontStyle.Bold);
             UiKit.Label(new Rect(card.x,card.y+62,card.width,84),win?"回合胜利":"回合失败",66,win?new Color(.6f,.88f,1f):new Color(1f,.55f,.48f),TextAnchor.MiddleCenter,FontStyle.Bold,true);
             UiKit.Label(new Rect(card.x,card.y+164,card.width,44),Mathf.RoundToInt(m.ScoreBlue)+"  :  "+Mathf.RoundToInt(m.ScoreRed),44,Color.white,TextAnchor.MiddleCenter,FontStyle.Bold);
-            UiKit.Label(new Rect(card.x,card.y+222,card.width,26),(m.ModDef!=null?m.ModDef.Name:"标准部署")+" · "+(win?"蓝队":"红队")+"控制核心",17,new Color(.8f,.87f,.95f),TextAnchor.MiddleCenter,FontStyle.Bold);
+            string reasonTxt=string.IsNullOrEmpty(m.RoundEndReason)?"控制核心争夺":m.RoundEndReason;
+            UiKit.Label(new Rect(card.x,card.y+222,card.width,26),(m.ModDef!=null?m.ModDef.Name:"标准部署")+" · "+reasonTxt+" · "+(win?"蓝队":"红队")+"获胜",17,new Color(.8f,.87f,.95f),TextAnchor.MiddleCenter,FontStyle.Bold);
             UiKit.Label(new Rect(card.x,card.y+262,card.width,46),win?(root.Run.RoundIndex>=FrontlineRun.Rounds?"行动成功！冰渊巨像已被击破":"即将进入战后强化三选一"):"小队在战区中失利 · 行动结束",17,win?UiKit.Orange:new Color(1f,.65f,.6f),TextAnchor.MiddleCenter,FontStyle.Bold);
             for(int i=0;i<3;i++)
             {
@@ -756,6 +781,7 @@ namespace BigBattle
                     UiKit.Panel(r,fill,18f,sel?Color.Lerp(rc,Color.white,.15f):new Color(rc.r,rc.g,rc.b,.55f),sel?3f:1.5f,true);
                     UiKit.Rounded(new Rect(r.x+2,r.y+2,r.width-4,10),5,rc);
                     UiKit.Chip(new Rect(r.x+22,r.y+26,88,28),Roguelike.RarityNames[(int)a.Rarity],Color.Lerp(rc,Color.black,.12f),Color.white,15);
+                    UiKit.Chip(new Rect(r.x+116,r.y+26,66,28),Roguelike.AugmentTag(a.Id),new Color(rc.r*.28f,rc.g*.28f,rc.b*.28f,.9f),Color.Lerp(rc,Color.white,.45f),14);
                     UiKit.Label(new Rect(r.xMax-78,r.y+26,58,28),p2?"P2":"P1",16,subC,TextAnchor.MiddleRight,FontStyle.Bold);
                     UiKit.Emblem(new Rect(r.center.x-58,r.y+74,116,116),a.Icon,Color.Lerp(rc,Color.black,sel?.35f:.55f),Color.white,48);
                     UiKit.Label(new Rect(r.x+16,r.y+206,r.width-32,44),a.Name,32,ink,TextAnchor.MiddleCenter,FontStyle.Bold);
@@ -808,7 +834,8 @@ namespace BigBattle
                 UiKit.Label(new Rect(hist.x+74,y+4,300,22),"战区 "+(i+1)+" · "+mod.Name,17,Color.white,TextAnchor.MiddleLeft,FontStyle.Bold);
                 int bs=run.RoundBlueScore[i],rs=run.RoundRedScore[i];
                 string res=bs==0&&rs==0?"— · 尚未挑战":(i<run.RoundsCleared?"蓝队胜利":"红队胜利");
-                UiKit.Label(new Rect(hist.x+74,y+26,220,20),res+"   蓝 "+bs+" : "+rs+" 红",13,bs>rs?new Color(.6f,.85f,1f):new Color(.82f,.86f,.92f),TextAnchor.MiddleLeft,FontStyle.Normal);
+                bool ot=run.History.Exists(h=>h.Contains("战区 "+(i+1)+" ·")&&h.Contains("加时"));
+                UiKit.Label(new Rect(hist.x+74,y+26,380,20),res+"   蓝 "+bs+" : "+rs+" 红"+(ot?"  · 加时":""),13,bs>rs?new Color(.6f,.85f,1f):new Color(.82f,.86f,.92f),TextAnchor.MiddleLeft,FontStyle.Normal);
             }
             // Stats table.
             var stats=new Rect(724,252,700,420);UiKit.Panel(stats,new Color(.03f,.052f,.09f,.88f),14f,LineCol,1.2f,true);
@@ -818,16 +845,24 @@ namespace BigBattle
             UiKit.Label(new Rect(stats.x+440,stats.y+52,90,20),"造成伤害",12,new Color(.6f,.72f,.86f),TextAnchor.MiddleCenter,FontStyle.Bold);
             UiKit.Label(new Rect(stats.x+560,stats.y+52,96,20),"治疗量",12,new Color(.6f,.72f,.86f),TextAnchor.MiddleCenter,FontStyle.Bold);
             int humans=run.LocalHumanCount();
+            float[] mvpScore=new float[2];int mvpIdx=-1;float mvpBest=-1f;
             for(int i=0;i<humans;i++)
             {
-                float y=stats.y+84+i*74;var def=FrontlineDefs.Get(i==0?run.P1Hero:run.P2Hero);
-                UiKit.Rounded(new Rect(stats.x+20,y,stats.width-40,62),10,new Color(1,1,1,.055f));
-                UiKit.Emblem(new Rect(stats.x+32,y+10,42,42),def.Glyph,Color.Lerp(def.Secondary,Color.black,.15f),def.Accent,20);
-                UiKit.Label(new Rect(stats.x+86,y+8,200,24),(i==0?"P1":"P2")+" · "+def.Name,19,Color.white,TextAnchor.MiddleLeft,FontStyle.Bold);
-                UiKit.Label(new Rect(stats.x+86,y+32,200,20),def.Role+" · "+(i==0?DeviceName(run.P1Kind):DeviceName(run.P2Kind)),12,new Color(.65f,.77f,.9f),TextAnchor.MiddleLeft,FontStyle.Normal);
-                UiKit.Label(new Rect(stats.x+310,y+14,130,34),run.HumanKills[i]+" / "+run.HumanDeaths[i],22,Color.white,TextAnchor.MiddleCenter,FontStyle.Bold);
-                UiKit.Label(new Rect(stats.x+430,y+14,110,34),Mathf.RoundToInt(run.HumanDamage[i]).ToString(),22,new Color(1f,.72f,.5f),TextAnchor.MiddleCenter,FontStyle.Bold);
-                UiKit.Label(new Rect(stats.x+540,y+14,124,34),Mathf.RoundToInt(run.HumanHealing[i]).ToString(),22,new Color(.55f,1f,.85f),TextAnchor.MiddleCenter,FontStyle.Bold);
+                mvpScore[i]=run.HumanKills[i]*100f+run.HumanAssists[i]*45f+run.HumanDamage[i]*.5f+run.HumanHealing[i]*.4f+run.HumanObjectiveTime[i]*25f+run.HumanMultikills[i]*80f+run.HumanFirstBloods[i]*30f;
+                if(mvpScore[i]>mvpBest){mvpBest=mvpScore[i];mvpIdx=i;}
+            }
+            for(int i=0;i<humans;i++)
+            {
+                float y=stats.y+84+i*72;var def=FrontlineDefs.Get(i==0?run.P1Hero:run.P2Hero);
+                UiKit.Rounded(new Rect(stats.x+20,y,stats.width-40,64),10,new Color(1,1,1,.055f));
+                UiKit.Emblem(new Rect(stats.x+32,y+11,42,42),def.Glyph,Color.Lerp(def.Secondary,Color.black,.15f),def.Accent,20);
+                UiKit.Label(new Rect(stats.x+86,y+5,190,24),(i==0?"P1":"P2")+" · "+def.Name,18,Color.white,TextAnchor.MiddleLeft,FontStyle.Bold);
+                UiKit.Label(new Rect(stats.x+86,y+27,200,18),def.Role+" · "+(i==0?DeviceName(run.P1Kind):DeviceName(run.P2Kind)),11,new Color(.65f,.77f,.9f),TextAnchor.MiddleLeft,FontStyle.Normal);
+                UiKit.Label(new Rect(stats.x+86,y+43,stats.width-120,16),"助攻 "+run.HumanAssists[i]+" · 占点 "+run.HumanObjectiveTime[i].ToString("0.0")+"s · 首杀 "+run.HumanFirstBloods[i]+" · 多杀 "+run.HumanMultikills[i]+" · 最长连杀 "+run.HumanBestStreak[i],11,new Color(.72f,.82f,.94f),TextAnchor.MiddleLeft,FontStyle.Normal);
+                UiKit.Label(new Rect(stats.x+310,y+16,130,34),run.HumanKills[i]+" / "+run.HumanDeaths[i],21,Color.white,TextAnchor.MiddleCenter,FontStyle.Bold);
+                UiKit.Label(new Rect(stats.x+430,y+16,110,34),Mathf.RoundToInt(run.HumanDamage[i]).ToString(),21,new Color(1f,.72f,.5f),TextAnchor.MiddleCenter,FontStyle.Bold);
+                UiKit.Label(new Rect(stats.x+540,y+16,124,34),Mathf.RoundToInt(run.HumanHealing[i]).ToString(),21,new Color(.55f,1f,.85f),TextAnchor.MiddleCenter,FontStyle.Bold);
+                if(i==mvpIdx)UiKit.Chip(new Rect(stats.x+238,y+7,52,22),"MVP",UiKit.Orange,new Color(.07f,.08f,.11f),12);
             }
             // Owned augments summary.
             UiKit.Label(new Rect(stats.x+22,stats.y+250,300,20),"最终强化构筑",13,new Color(.62f,.74f,.88f),TextAnchor.MiddleLeft,FontStyle.Bold);
